@@ -309,7 +309,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261127232657";
+  const BUILD="20261130152934";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -941,11 +941,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function vRequests(){
     const f=el("form",{class:"req",onsubmit:async e=>{e.preventDefault();const fd=new FormData(f);const r={type:fd.get("type"),media:fd.get("media"),job:fd.get("job"),count:fd.get("count")?Number(fd.get("count")):null,detail:fd.get("detail")||""};if(!r.detail&&r.type==="その他"){banner("内容を書いてください。",true);return;}await newRequest(r);f.reset();}},
       el("label",{for:"rq-type"},"依頼の種類",el("select",{id:"rq-type",name:"type"},...["スカウト候補のリストアップ","スカウト送付","応募者への返信","見送りの連絡","その他"].map(x=>el("option",{},x)))),
-      el("label",{for:"rq-media"},"媒体",el("select",{id:"rq-media",name:"media"},...["Green","AMBI","ミドルの転職","YOUTRUST","リクナビHRTech","doda","すべて"].map(x=>el("option",{},x)))),
+      el("label",{for:"rq-media"},"媒体",el("select",{id:"rq-media",name:"media"},...["ビズリーチ","Green","AMBI","ミドルの転職","YOUTRUST","リクナビHRTech","doda","すべて"].map(x=>el("option",{},x)))),
       el("label",{for:"rq-job"},"職種",el("select",{id:"rq-job",name:"job"},...["広告運用","AIディレクター","AIサポート","デザイナー","MEO運用","コーダー"].map(x=>el("option",{},x)))),
       el("label",{for:"rq-count"},"件数",el("input",{id:"rq-count",name:"count",type:"number",min:"1",max:"500",placeholder:"例 30"})),
       el("label",{for:"rq-detail",class:"wide"},"内容・条件",el("textarea",{id:"rq-detail",name:"detail",placeholder:"例：広告代理店でGoogle/Meta広告の運用経験2年以上、年収600万円以下の人を30人リストアップ"})),
-      el("div",{class:"wide",style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},el("button",{class:"btn pri",type:"submit"},"依頼する"),el("span",{class:"muted"},"次の自動処理で実行し、結果をこの下に返します。ビズリーチは規約によりAIでの操作ができないため対象外です。")));
+      el("div",{class:"wide",style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},el("button",{class:"btn pri",type:"submit"},"依頼する"),el("span",{class:"muted"},"次の自動処理で実行し、結果をこの下に返します。ビズリーチはスカウト候補のリストアップとスカウト送付だけ対応しています（返信・見送りの連絡・日程調整は手作業）。")));
     const tb=el("table",{},el("thead",{},el("tr",{},el("th",{},"依頼日"),el("th",{},"種類"),el("th",{},"媒体・職種"),el("th",{},"内容"),el("th",{},"状態"),el("th",{},"結果"))));const b=el("tbody");
     const color={"依頼中":"orange","実行中":"blue","完了":"green","要確認":"red","取り消し":"grey"};
     [...state.reqs].sort((x,y)=>String(y.createdAt).localeCompare(String(x.createdAt))).forEach(r=>{
