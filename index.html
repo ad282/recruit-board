@@ -282,6 +282,18 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .fl-s{font-size:11px;color:var(--ink-3);white-space:nowrap}
 .fl-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 6px;color:var(--ink-3);font-size:14px}
 .fl-arrow span{font-family:var(--f-num);font-size:11.5px;color:var(--accent);font-weight:700}
+.rcard{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.rcard.focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.rgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:100%}
+.rcard label,.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2);width:100%}
+.rcard input,.rcard select,.rcard textarea,.fld textarea{font:inherit;font-size:13px;color:var(--ink);background:var(--card-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
+.rcard textarea,.fld textarea{resize:vertical;line-height:1.6}
+.eh{font-size:14px;margin:8px 0 0;padding-left:8px;border-left:3px solid var(--accent)}
+.savebar{position:sticky;bottom:-40px;background:var(--card);padding:12px 0;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)}
+.trlist{display:flex;flex-direction:column;gap:6px}
+.tritem{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card-2);border-radius:6px;padding:6px 10px;font-size:12.5px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px}
+@media (max-width:860px){.rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
 </head>
@@ -309,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261130152934";
+  const BUILD="20261130222420";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -469,7 +481,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     else if(a.status==="送信確認待ち"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"日程調整中",confirmedSend:true,sentAt:now,note:"内容を確認して送信済み"})},"確認して送信した"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"要確認",note:"送信前の確認で止めました。文面を直して送るか、見送りにしてください。"})},"送らずに止める"));}
     else if((isAfter(a)||a.status==="日程確定")&&!opt.today){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
-      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{state.nexting=a.id;render();}},"次の面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"内定",decidedAt:now})},"内定"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"),el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"));
+      else {const ivr=ivFor(a);const rr=ivr&&(ivr.rounds||[]).find(x=>x.round===roundOf(a));
+      acts.append(el("button",{class:"btn",onclick:()=>openIvEdit(ivForOrNew(a),roundOf(a))},rr&&rr.score?roundOf(a)+" "+rr.score+"点（直す）":"点数をつける"));
+      acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{state.nexting=a.id;render();}},"次の面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"内定",decidedAt:now})},"内定"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"),el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"));}
     }
     else if(ENDED.includes(a.status)){acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",decidedAt:null})},"元に戻す"));}
     if(a.reply&&!a.reply.handled){acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>newRequest({type:"応募者への返信",media:a.media,target:a.name,applicantId:a.id,detail:"「"+(a.reply.text||"").slice(0,80)+"」への返信"})},"返信を依頼"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{reply:Object.assign({},a.reply,{handled:true,handledAt:now})})},"対応済みにする"));}
@@ -548,7 +562,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const box=el("div",{class:"ivsheet"});const s=v.sheet||{};const rounds=(v.rounds||[]).slice().sort((a,b)=>ROUNDS.indexOf(a.round)-ROUNDS.indexOf(b.round));
     const n=Math.max(3,rounds.length);
     const head=el("table",{class:"ivhead"});const tr1=el("tr",{},el("th",{rowspan:"2"},"媒体"),el("th",{rowspan:"2"},"面接日"));const tr2=el("tr");const tr3=el("tr",{},el("td",{},v.media||s["募集を知った経緯"]||""),el("td",{class:"num"},v.date?when(v.date):""));
-    for(let i=0;i<n;i++){const r=rounds[i]||{round:ROUNDS[i]};tr1.append(el("th",{colspan:"3"},r.round||ROUNDS[i]));tr2.append(el("th",{},"面接者"),el("th",{},"点数"),el("th",{},"通過"));tr3.append(el("td",{},r.interviewer||""),el("td",{class:"num"},r.score||""),el("td",{},r.pass===true||r.pass==="TRUE"?"✓":r.pass===false||r.pass==="FALSE"?"":String(r.pass||"")));}
+    for(let i=0;i<n;i++){const r=rounds[i]||{round:ROUNDS[i]};tr1.append(el("th",{colspan:"3"},r.round||ROUNDS[i]));tr2.append(el("th",{},"面接者"),el("th",{},"点数"),el("th",{},"通過"));tr3.append(el("td",{},r.interviewer||""),el("td",{class:"num"},r.score||""),el("td",{},r.pass===true||r.pass==="TRUE"?"✓":r.pass==="見送り"?"見送り":""));}
     head.append(el("thead",{},tr1,tr2),el("tbody",{},tr3));
     box.append(el("div",{class:"tbl"},head),el("h3",{},"面接ヒアリングシート"));
     const kv=el("div",{class:"kv"});
@@ -559,8 +573,73 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(!rounds.some(r=>r.comment))box.append(el("div",{class:"muted"},"面接の所感はまだありません。"));
     const pend=(v.pending||[]).filter(p=>p.status==="整形待ち");
     if(pend.length)box.append(el("div",{class:"note warn"},"整形待ちの文字起こし："+pend.map(p=>p.round+"（"+(p.interviewer||"")+"・"+md(p.date)+"・"+p.chars+"字）").join("、")+"。次の自動処理で反映します。"));
-    if(v.sheetTab)box.append(el("span",{class:"muted"},"面接シートのタブ「"+v.sheetTab+"」"+(v.source==="面接シート"?"から取り込み":"にも書き込み済み")));
+    const tr=(v.pending||[]);
+    if(tr.length){const tl=el("div",{class:"trlist"},el("h3",{},"貼った文字起こし（"+tr.length+"件）"));
+      tr.forEach(p=>tl.append(el("div",{class:"tritem"},el("span",{},p.round+"・"+(p.interviewer||"")+"・"+md(p.date)+"・"+(p.chars||0)+"字・"+(p.status||"")+(p.editedAt?"（"+md(p.editedAt)+" 修正）":"")),el("button",{class:"btn",onclick:()=>openTranscriptEdit(v,p)},"見る・直す"))));
+      box.append(tl);}
+    if(v.sheetTab)box.append(el("span",{class:"muted"},"面接シートのタブ「"+v.sheetTab+"」"+(v.source==="面接シート"?"から取り込み":"にも書き込み済み")+(v.sheetDirty?"。修正分は次の自動処理で面接シートにも反映します":"")));
     return box;
+  }
+  // ---------------------------------------------------------------- 面接記録の編集（所感・ヒアリング・点数・通過）
+  function ivForOrNew(a){return ivFor(a)||{_new:true,name:a.name,applicantId:a.id,job:a.job,media:a.media,rounds:[],sheet:{},pending:[],source:"ボード"};}
+  function openIvEdit(v,focusRound){
+    document.querySelectorAll(".overlay").forEach(o=>o.remove());
+    const close=()=>{document.querySelectorAll(".overlay").forEach(o=>o.remove());};
+    const rounds=JSON.parse(JSON.stringify((v.rounds||[]).slice().sort((a,b)=>ROUNDS.indexOf(a.round)-ROUNDS.indexOf(b.round))));
+    if(focusRound&&!rounds.some(r=>r.round===focusRound))rounds.push({round:focusRound});
+    if(!rounds.length)rounds.push({round:"1次"});
+    const sheet=Object.assign({},v.sheet||{});
+    const rbox=el("div",{class:"col"});
+    const drawRounds=()=>{rbox.textContent="";rounds.forEach((r,i)=>{
+      const card=el("div",{class:"rcard"+(focusRound===r.round?" focus":"")},
+        el("div",{class:"rgrid"},
+          el("label",{},"面接",el("select",{onchange:e=>r.round=e.target.value},...ROUNDS.map(x=>el("option",{selected:x===r.round?true:null},x)))),
+          el("label",{},"面接日",el("input",{type:"date",value:r.date||"",onchange:e=>r.date=e.target.value})),
+          el("label",{},"面接者",el("input",{value:r.interviewer||"",list:"iv-who",placeholder:"内田",oninput:e=>r.interviewer=e.target.value})),
+          el("label",{},"点数（10点満点）",el("input",{type:"number",min:"0",max:"10",step:"0.1",value:r.score==null?"":r.score,placeholder:"例 6.5",oninput:e=>r.score=e.target.value})),
+          el("label",{},"通過",el("select",{onchange:e=>r.pass=e.target.value==="1"?true:e.target.value==="0"?"見送り":""},el("option",{value:""},"未定"),el("option",{value:"1",selected:r.pass===true||r.pass==="TRUE"?true:null},"通過"),el("option",{value:"0",selected:r.pass==="見送り"?true:null},"見送り")))),
+        el("label",{class:"wide"},"所感（面談所感・評価ポイント・懸念点・総合評価など）",el("textarea",{rows:"10",oninput:e=>r.comment=e.target.value},r.comment||"")),
+        el("button",{class:"btn dng",type:"button",onclick:()=>{if(!confirm(r.round+"の記録を消しますか？"))return;rounds.splice(i,1);drawRounds();}},"この回を消す"));
+      rbox.append(card);});
+      rbox.append(el("button",{class:"btn",type:"button",onclick:()=>{const used=rounds.map(r=>r.round);rounds.push({round:ROUNDS.find(x=>!used.includes(x))||"5次"});drawRounds();}},"＋ 面接の回を追加"));};
+    drawRounds();
+    const kv=el("div",{class:"col"});
+    [...HEAR,...COND.map(([k,g])=>[k,(g?g+"｜":"")+k])].forEach(([k,l])=>kv.append(el("label",{class:"fld"},String(l).replace("\n",""),el("textarea",{rows:k==="氏名"||k==="給与"||k==="就業時間"||k==="休日"||k==="勤務開始時期"||k==="勤務地の希望"||k==="転勤"||k==="応募区分"||k==="職業区分"||k==="募集を知った経緯"?"1":"5",oninput:e=>sheet[k]=e.target.value},sheet[k]||""))));
+    const msg=el("span",{class:"muted"},"");
+    const save=el("button",{class:"btn pri",onclick:async()=>{save.disabled=true;msg.textContent="保存しています…";
+      const rs=rounds.filter(r=>r.round).map(r=>{const o=Object.assign({},r);if(o.score===""||o.score==null)delete o.score;else o.score=String(o.score);return o;});
+      const patch={rounds:rs,sheet,sheetDirty:true,editedAt:new Date().toISOString()};
+      try{if(v._new){const res=await api("add","interviews",Object.assign({name:v.name,applicantId:v.applicantId,job:v.job,media:v.media,pending:[],source:"ボード"},patch));state.ivs.push(Object.assign({id:res.id,_path:"interviews/"+res.id},res.data));}
+        else await upd(v._path,patch);
+        close();banner("面接記録を保存しました。点数は応募者管理シートの選考欄にも書き込みます。");render();}
+      catch(e){save.disabled=false;msg.textContent="保存できませんでした："+e.message;}}},"保存する");
+    const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov&&confirm("編集をやめますか？（保存していない内容は消えます）"))close();}},el("div",{class:"drawer wide",role:"dialog","aria-label":"面接記録の編集"},
+      el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{style:"font-size:18px"},(v.name||"")+" の面接記録を編集"),el("button",{class:"btn",onclick:()=>{if(confirm("編集をやめますか？（保存していない内容は消えます）"))close();}},"閉じる")),
+      el("datalist",{id:"iv-who"},...INTERVIEWERS.map(x=>el("option",{value:x})),el("option",{value:"内田・折山"})),
+      el("h3",{class:"eh"},"面接ごとの点数・通過・所感"),rbox,
+      el("h3",{class:"eh"},"面接ヒアリングシート"),kv,
+      el("div",{class:"savebar"},save,msg)));
+    document.body.append(ov);
+    if(focusRound)setTimeout(()=>{const f=ov.querySelector(".rcard.focus input[type=number]");f&&f.focus();},80);
+  }
+  // ---------------------------------------------------------------- 文字起こしを見る・直す
+  async function openTranscriptEdit(v,p){
+    document.querySelectorAll(".overlay").forEach(o=>o.remove());
+    const close=()=>{document.querySelectorAll(".overlay").forEach(o=>o.remove());};
+    const ta=el("textarea",{rows:"24",style:"width:100%;font:inherit;font-size:13px;line-height:1.7;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card-2);color:var(--ink)"},"読み込んでいます…");ta.disabled=true;
+    const re=el("input",{type:"checkbox",id:"tr-re",checked:true});
+    const msg=el("span",{class:"muted"},"");
+    const save=el("button",{class:"btn pri",disabled:true,onclick:async()=>{save.disabled=true;msg.textContent="保存しています…";
+      try{const res=await api("updateTranscript",{id:p.id,text:ta.value,reformat:re.checked,interviewPath:v._path});const i=state.ivs.findIndex(x=>x._path===v._path);if(i>=0&&res.data)state.ivs[i]=Object.assign({id:state.ivs[i].id,_path:v._path},res.data);
+        close();banner("文字起こしを直しました。"+(re.checked?"次の自動処理で面接記録をこの内容で作り直します。":""));render();}
+      catch(e){save.disabled=false;msg.textContent="保存できませんでした："+e.message;}}},"保存する");
+    const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov)close();}},el("div",{class:"drawer wide",role:"dialog","aria-label":"文字起こし"},
+      el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{style:"font-size:18px"},(v.name||"")+" の文字起こし（"+p.round+"）"),el("button",{class:"btn",onclick:close},"閉じる")),
+      el("span",{class:"muted"},"聞き間違いや名前の誤りなどを直せます。"),ta,
+      el("label",{class:"chk"},re,"保存したら、この文字起こしで面接記録（所感・ヒアリングシート）を作り直す"),
+      el("div",{class:"savebar"},save,msg)));
+    document.body.append(ov);
+    try{const t=await api("getTranscript",p.id);ta.value=t||"";ta.disabled=false;save.disabled=false;}catch(e){ta.value="";msg.textContent="読み込めませんでした："+e.message;}
   }
   function vInterviews(){
     const q=state.q.trim();const rows=state.ivs.filter(byJobIv).filter(v=>!q||(v.name||"").includes(q)).sort((a,b)=>String(b.date||b.createdAt||"").localeCompare(String(a.date||a.createdAt||"")));
@@ -581,7 +660,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const a=state.all.find(x=>x.id===v.applicantId)||state.all.find(x=>nk(x.name)===nk(v.name));
     const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov)close();}},el("div",{class:"drawer wide",role:"dialog","aria-label":(v.name||"")+" の面接記録"},
       el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"},el("h2",{style:"font-size:18px"},(v.name||"")+" の面接記録"),
-        el("div",{style:"display:flex;gap:8px"},el("button",{class:"btn",onclick:()=>a?openTranscript(a):openTranscript(null,v._path)},"文字起こしを貼る"),a?el("button",{class:"btn",onclick:()=>{close();openDetail(a);}},"応募者の情報"):null,el("button",{class:"btn",onclick:close},"閉じる"))),
+        el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},el("button",{class:"btn pri",onclick:()=>openIvEdit(v)},"編集・点数をつける"),el("button",{class:"btn",onclick:()=>a?openTranscript(a):openTranscript(null,v._path)},"文字起こしを貼る"),a?el("button",{class:"btn",onclick:()=>{close();openDetail(a);}},"応募者の情報"):null,el("button",{class:"btn",onclick:close},"閉じる"))),
       ivView(v)));
     document.body.append(ov);
   }
@@ -601,7 +680,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
         el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{style:"font-size:18px"},a.name),el("div",{style:"display:flex;gap:8px"},el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"),el("button",{class:"btn",onclick:close},"閉じる"))),
         el("div",{class:"tags"},el("span",{class:"tag job"},a.job||""),el("span",{class:"tag"},(a.media||"")+(a.route?"・"+a.route:"")),el("span",{class:"pill p-"+a.status},pillText(a)),a.sheetRow?el("span",{class:"tag"},(a.tab||"").replace("⭐️","")+" "+a.sheetRow+"行目"):null),
         a.interviewAt?el("div",{class:"note"},roundOf(a)+"面接 "+when(a.interviewAt)):null,
-        iv?el("h2",{},"面接記録"):null,iv?ivView(iv):null,
+        el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{},"面接記録"),el("button",{class:"btn pri",onclick:()=>openIvEdit(ivForOrNew(a),roundOf(a))},iv?"編集・点数をつける":"面接記録を作る・点数をつける")),iv?ivView(iv):el("div",{class:"muted"},"面接記録はまだありません。"),
         el("h2",{},"シートの内容（全列）"),kv,
         el("span",{class:"muted"},"シートを正として、自動処理のたびに最新の内容に更新されます。")));
     document.body.append(ov);
