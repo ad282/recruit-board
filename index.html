@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261130222420";
+  const BUILD="20261201202117";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -478,7 +478,13 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
       else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"通過",decidedAt:now,note:"",nextRound:{round:"1次",mode:"オンライン（TimeRex）",interviewer:"内田",requestedAt:now}})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
     }else if(a.status==="通過"){acts.append(el("span",{class:"muted"},"次の自動処理で日程調整の連絡をします。"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
-    else if(a.status==="送信確認待ち"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"日程調整中",confirmedSend:true,sentAt:now,note:"内容を確認して送信済み"})},"確認して送信した"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"要確認",note:"送信前の確認で止めました。文面を直して送るか、見送りにしてください。"})},"送らずに止める"));}
+    else if(a.status==="送信確認待ち"){
+      if(a.draft){const ta=el("textarea",{class:"draft",readonly:true,rows:"8",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=a.draft;
+        c.append(el("div",{class:"note"},"送る文面（自動処理が作成）："+(a.draftWhere||a.media||"")),ta,
+          el("div",{class:"acts"},el("button",{class:"btn",onclick:e=>{navigator.clipboard.writeText(a.draft).then(()=>{e.target.textContent="コピーしました";});}},"文面をコピー"),
+            a.draftUrl?el("a",{class:"btn",href:a.draftUrl,target:"_blank",rel:"noopener"},"媒体のメッセージ画面を開く"):null));}
+      else c.append(el("div",{class:"note warn"},"文面がまだ保存されていません（次の自動処理で入ります）"));
+      acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"日程調整中",confirmedSend:true,sentAt:now,note:"内容を確認して送信済み",draft:null,draftUrl:null,draftWhere:null})},"確認して送信した"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"要確認",note:"送信前の確認で止めました。文面を直して送るか、見送りにしてください。"})},"送らずに止める"));}
     else if((isAfter(a)||a.status==="日程確定")&&!opt.today){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
       else {const ivr=ivFor(a);const rr=ivr&&(ivr.rounds||[]).find(x=>x.round===roundOf(a));
@@ -973,7 +979,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const vAfter=()=>taskView("after","面接後の判断","面接が終わった人です。次の面接（2次・3次…）に進めるか、内定か、見送りかを決めてください。",true);
   function vTasks(){
     const box=el("div",{class:"col"},title("確認・要対応","送信前の確認と、自動処理で止まったもの。"));
-    [["send","送信の確認","入力済みのメッセージを確認して送信してください"],["check","要確認","自動処理で止まったもの"]].forEach(([k,h,sub])=>{const rs=kindRows(k).filter(byJob).filter(matchQ).sort(asc("appliedAt"));
+    [["send","送信の確認","自動処理が作った文面をコピーして、媒体のメッセージ欄から送ってください"],["check","要確認","自動処理で止まったもの"]].forEach(([k,h,sub])=>{const rs=kindRows(k).filter(byJob).filter(matchQ).sort(asc("appliedAt"));
       box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},h+"（"+rs.length+"）"),el("span",{class:"muted"},sub)),list(rs,"ありません",{compact:true})));});
     return box;}
   function vReplies(){const rows=replies().filter(matchQ).sort((a,b)=>String(a.reply.at).localeCompare(String(b.reply.at)));return el("div",{class:"col"},title("返信待ち","媒体で相手から連絡が来ていて、こちらがまだ返していない人。"),list(rows,"返信待ちの人はいません"));}
