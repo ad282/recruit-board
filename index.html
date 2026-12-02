@@ -129,7 +129,7 @@ td.num{font-family:var(--f-num);white-space:nowrap;font-variant-numeric:tabular-
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .pill{justify-self:end;align-self:start;font-size:12px;padding:2px 10px;border-radius:999px;white-space:nowrap}
 .p-未選考{background:var(--orange-soft);color:var(--orange)}
-.p-通過,.p-日程調整中,.p-選考中{background:var(--accent-soft);color:var(--accent)}
+.p-通過,.p-送信待ち,.p-日程調整中,.p-選考中{background:var(--accent-soft);color:var(--accent)}
 .p-送信確認待ち,.p-要確認{background:var(--red-soft);color:var(--red)}
 .p-日程確定{background:var(--green-soft);color:var(--green)}
 .p-見送り{background:var(--grey-soft);color:var(--ink-3)}
@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261201202117";
+  const BUILD="20261202085757";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -346,7 +346,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     {id:"after",label:"面接後の判断",icon:"check",badge:()=>kindRows("after").length},
     {id:"tasks",label:"確認・要対応",icon:"reply",badge:()=>kindRows("send").length+kindRows("check").length},
     {id:"replies",label:"返信待ち",icon:"reply",badge:()=>replies().length},
-    {id:"sched",label:"日程・面談",icon:"cal",badge:()=>state.apps.filter(a=>a.status==="送信確認待ち").length+todays().filter(a=>!doneToday(a)).length},
+    {id:"sched",label:"日程・面談",icon:"cal",badge:()=>state.apps.filter(a=>["通過","送信確認待ち"].includes(a.status)).length+todays().filter(a=>!doneToday(a)).length},
     {id:"interviews",label:"面接記録",icon:"mic",badge:()=>state.ivs.filter(v=>byJobIv(v)&&(v.pending||[]).some(p=>p.status==="整形待ち")).length},
     {id:"requests",label:"依頼・指示",icon:"req",badge:()=>state.reqs.filter(r=>r.status==="要確認").length},
     {id:"scout",label:"スカウト",icon:"scout"},
@@ -358,7 +358,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const ROUNDS=["1次","2次","3次","4次","5次"];
   const INTERVIEWERS=["内田","折山"];
   const ENDED=["見送り","辞退","欠席","内定"];
-  const state={view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",me:null,confirming:null,nexting:null,busy:{},loaded:false,users:null,ivOpen:null};
+  const state={view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
   try{const v=localStorage.getItem(NS+"view");if(v&&VIEWS.some(x=>x.id===v))state.view=v;const j=localStorage.getItem(NS+"job");if(j)state.selJob=j;}catch(e){}
   const $=s=>document.querySelector(s);
   const z=n=>String(n).padStart(2,"0");
@@ -370,10 +370,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function md(s){return s?String(s).slice(5,10).replace("-","/"):"";}
   const nk=s=>String(s||"").replace(/[\s　]/g,"").replace(/[（(].*$/,"").replace(/さん$/,"");
   const isAfter=a=>["実施済み","選考中"].includes(a.status)||(a.status==="日程確定"&&a.interviewAt&&String(a.interviewAt).slice(0,10)<today());
-  const tasks=()=>state.apps.filter(a=>["未選考","送信確認待ち","要確認"].includes(a.status)||isAfter(a));
+  const tasks=()=>state.apps.filter(a=>["未選考","通過","送信確認待ち","要確認"].includes(a.status)||isAfter(a));
   function taskKind(a){
     if(a.status==="未選考")return {k:"doc",l:"書類選考：1次面接に進めるか判断"};
-    if(a.status==="送信確認待ち")return {k:"send",l:"送信の確認："+((a.nextRound&&a.nextRound.round)||"1次")+"面接の日程調整メッセージ"};
+    if(a.status==="送信確認待ち")return {k:"send",l:"文面の承認："+(a.draftKind||((a.nextRound&&a.nextRound.round)||"1次")+"面接の日程調整")+"（承認するとすぐ送ります）"};
+    if(a.status==="通過")return {k:"send",l:"文面の承認："+((a.nextRound&&a.nextRound.round)||"1次")+"面接の日程調整（『文面を作って送る』から）"};
     if(a.status==="要確認")return {k:"check",l:"要確認"};
     if(isAfter(a)){const r=roundOf(a);return {k:"after",l:r+"面接後："+nextRound(r)+"面接に進めるか判断（内定・見送りも）"};}
     return null;
@@ -436,7 +437,8 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 
   // ---------------------------------------------------------------- 応募者カード
   function pillText(a){
-    if(a.status==="通過"){const n=a.nextRound;return n?n.round+"面接（"+(n.mode||"")+"）の日程調整待ち":"送信待ち（次回の自動処理）";}
+    if(a.status==="通過"){const n=a.nextRound;return n?n.round+"面接（"+(n.mode||"")+"）文面の承認待ち":"文面の承認待ち";}
+    if(a.status==="送信待ち")return "承認済み・送信中";
     if(a.status==="日程確定")return roundOf(a)+"面接 日程確定";
     if(a.status==="日程調整中")return roundOf(a)+"面接 日程調整中";
     if(a.status==="実施済み")return roundOf(a)+"面接 実施済み";
@@ -445,13 +447,46 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function nextForm(a){
     const cur=a.status==="未選考"||a.status==="要確認"?null:roundOf(a);const def=cur?nextRound(cur):"1次";
     const f=el("form",{class:"inline-form",onsubmit:e=>{e.preventDefault();const fd=new FormData(f);const r=fd.get("round"),mode=fd.get("mode"),who=fd.get("who");state.nexting=null;
-      setApp(a,{status:"通過",decidedAt:new Date().toISOString(),note:"",nextRound:{round:r,mode:r==="1次"?"オンライン（TimeRex）":mode,interviewer:who,requestedAt:new Date().toISOString()}});}},
+      startCompose(a,{round:r,mode:r==="1次"?"オンライン（TimeRex）":mode,interviewer:who,requestedAt:new Date().toISOString()});}},
       el("label",{},"面接",el("select",{name:"round"},...ROUNDS.map(r=>el("option",{selected:r===def?true:null},r)))),
       el("label",{},"形式",el("select",{name:"mode"},el("option",{},"オンライン"),el("option",{},"対面"))),
       el("label",{},"面接者",el("select",{name:"who"},...INTERVIEWERS.map(x=>el("option",{},x)),el("option",{},"内田・折山"))),
-      el("button",{class:"btn pri",type:"submit"},"日程調整を頼む"),el("button",{class:"btn",type:"button",onclick:()=>{state.nexting=null;render();}},"やめる"),
-      el("span",{class:"muted wide"},"対面は面接者のサイボウズの空きから候補日を出して調整します。オンラインはTimeRexで送ります。"));
+      el("button",{class:"btn pri",type:"submit"},"文面を作る"),el("button",{class:"btn",type:"button",onclick:()=>{state.nexting=null;render();}},"やめる"),
+      el("span",{class:"muted wide"},"押すと日程調整の文面ができます。確認して「この文面で送る」を押すと、数分以内に媒体から送信します。"));
     return f;
+  }
+  // ---------------------------------------------------------------- 日程調整の文面（ボードで作る→承認→自動処理がすぐ送る）
+  const AUTO_MEDIA=["AMBI","ミドルの転職","Green","YOUTRUST"];
+  const SLOT_PH="（日時を入れてください）";
+  const sendWay=a=>a.media==="人材紹介"?"recruit":(AUTO_MEDIA.includes(a.media)?"auto":"manual");
+  function composeText(a,nr){
+    const name=(a.name||"").trim(),sei=name.split(/[\s　]+/)[0]||name;const st=state.settings||{};
+    const head=name+"様\n\nお世話になっております。\n株式会社ExKeyの内田です。\n\n",tail="\n\nどうぞよろしくお願いいたします。\n\n株式会社ExKey\n内田";
+    if(nr.round==="1次")return head+"この度はご応募いただき、ありがとうございます！\nぜひ一度、オンラインでカジュアルにお話しできれば嬉しいです。\n\n当日は、社内の取り組みや評価制度などを簡単にご紹介しつつ、弊社でどのようなキャリアが描けるかもお話しできればと思っております。\n"+sei+"様のご経験やご希望の働き方についてもお聞かせください。\n\n下記のURLから、ご都合のよい日時をお選びください（所要60分・オンライン）。\n"+(st.timerexUrl||"")+"\nご予約いただくと、確定のご連絡が自動で届きます。\nご希望の日時が見当たらない場合は、このメッセージにご返信ください。"+tail;
+    const online=/オンライン/.test(nr.mode||"");
+    if(online&&st.timerexUrlOnline)return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接（オンライン・60分）にお進みいただきたく、ご連絡いたしました。\n\n下記のURLから、ご都合のよい日時をお選びください。\n"+st.timerexUrlOnline+"\nご希望の日時が見当たらない場合は、このメッセージにご返信ください。"+tail;
+    return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接にお進みいただきたく、ご連絡いたしました。\n\n形式："+(online?"オンライン（URLは確定後にお送りします）":"対面（弊社オフィス）")+"\n所要時間：60分程度\n面接担当："+(nr.interviewer||"内田")+"\n\n以下の候補日時から、ご都合のよいものを番号でお知らせください。\n"+["①","②","③","④","⑤"].map(n=>n+SLOT_PH).join("\n")+"\nいずれも難しい場合は、ご都合のよい日時をいくつかお知らせください。"+tail;
+  }
+  function startCompose(a,nr){state.nexting=null;state.composing={id:a.id,nr,text:composeText(a,nr)};render();}
+  function composeForm(a){
+    const cp=state.composing,nr=cp.nr,way=sendWay(a);const now=new Date().toISOString();
+    const box=el("div",{class:"inline-form",style:"display:block"});
+    box.append(el("div",{class:"note"},nr.round+"面接（"+(nr.mode||"")+"・面接者 "+(nr.interviewer||"内田")+"）の日程調整 ／ "+(a.media||"")));
+    if(way==="recruit"){
+      box.append(el("div",{class:"note"},"リクナビHRTech（人材紹介）はメッセージを送りません。承認すると、自動処理が「選考結果/終了」で『合格』→日程調整方法「直近の日程から1週間」「エージェントからの通知」を押します。"));
+      box.append(el("div",{class:"acts"},el("button",{class:"btn pri",onclick:()=>{state.composing=null;setApp(a,{status:"送信待ち",sendKind:"リクナビ合格",sendText:"",nextRound:nr,decidedAt:now,approvedAt:now,note:"承認済み。数分以内にリクナビHRTechで合格を押します。"});}},"承認して合格を押す"),el("button",{class:"btn",onclick:()=>{state.composing=null;render();}},"やめる")));
+      return box;}
+    const ta=el("textarea",{rows:"16",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=cp.text;ta.addEventListener("input",()=>{cp.text=ta.value;});
+    const hint=nr.round!=="1次"&&!/オンライン/.test(nr.mode||"")||(/オンライン/.test(nr.mode||"")&&nr.round!=="1次"&&!(state.settings||{}).timerexUrlOnline)?el("div",{class:"note warn"},"①〜⑤の「"+SLOT_PH+"」を、面接者と応接室が空いている日時（例：12/8(月) 14:00〜）に書き換えてください。"):null;
+    if(hint)box.append(hint);box.append(ta);
+    const check=()=>{if(ta.value.includes(SLOT_PH)){alert("候補日時がまだ入っていません。「"+SLOT_PH+"」を書き換えてください。");return false;}if(!ta.value.trim()){alert("文面が空です");return false;}return true;};
+    const acts=el("div",{class:"acts"});
+    if(way==="auto")acts.append(el("button",{class:"btn pri",onclick:()=>{if(!check())return;state.composing=null;setApp(a,{status:"送信待ち",sendKind:"日程調整",sendText:ta.value,nextRound:nr,decidedAt:now,approvedAt:now,note:"承認済み。数分以内に"+a.media+"で送信します。"});}},"この文面で送る"));
+    else acts.append(el("span",{class:"muted"},a.media+"は自動送信に対応していないため、コピーして手動で送ってください。"),
+      el("button",{class:"btn",onclick:e=>{navigator.clipboard.writeText(ta.value).then(()=>{e.target.textContent="コピーしました";});}},"文面をコピー"),
+      el("button",{class:"btn pri",onclick:()=>{if(!check())return;state.composing=null;setApp(a,{status:"日程調整中",currentRound:nr.round,interviewMode:nr.mode,interviewer:nr.interviewer,nextRound:nr,decidedAt:now,sentAt:now,sendText:ta.value,note:nr.round+"面接の日程調整を手動で送信（"+a.media+"）"});}},"手動で送った"));
+    acts.append(el("button",{class:"btn",onclick:()=>{state.composing=null;render();}},"やめる"));
+    box.append(acts);return box;
   }
   function appCard(a,opt){
     opt=opt||{};
@@ -474,17 +509,24 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(!opt.compact)c.append(el("div",{class:"sum"+(a.summary?"":" empty")},a.summary||"職歴の要約はまだありません（次回の自動処理で入ります）"));
     const acts=el("div",{class:"acts"});const dis=!!state.busy[a.id];const now=new Date().toISOString();
     if(state.nexting===a.id){c.append(nextForm(a));return c;}
+    if(state.composing&&state.composing.id===a.id){c.append(composeForm(a));return c;}
     if(a.status==="未選考"||a.status==="要確認"){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
-      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"通過",decidedAt:now,note:"",nextRound:{round:"1次",mode:"オンライン（TimeRex）",interviewer:"内田",requestedAt:now}})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
-    }else if(a.status==="通過"){acts.append(el("span",{class:"muted"},"次の自動処理で日程調整の連絡をします。"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
+      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,{round:"1次",mode:"オンライン（TimeRex）",interviewer:"内田",requestedAt:now})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
+    }else if(a.status==="通過"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,a.nextRound||{round:"1次",mode:"オンライン（TimeRex）",interviewer:"内田"})},"文面を作って送る"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
     else if(a.status==="送信確認待ち"){
-      if(a.draft){const ta=el("textarea",{class:"draft",readonly:true,rows:"8",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=a.draft;
-        c.append(el("div",{class:"note"},"送る文面（自動処理が作成）："+(a.draftWhere||a.media||"")),ta,
-          el("div",{class:"acts"},el("button",{class:"btn",onclick:e=>{navigator.clipboard.writeText(a.draft).then(()=>{e.target.textContent="コピーしました";});}},"文面をコピー"),
-            a.draftUrl?el("a",{class:"btn",href:a.draftUrl,target:"_blank",rel:"noopener"},"媒体のメッセージ画面を開く"):null));}
-      else c.append(el("div",{class:"note warn"},"文面がまだ保存されていません（次の自動処理で入ります）"));
-      acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"日程調整中",confirmedSend:true,sentAt:now,note:"内容を確認して送信済み",draft:null,draftUrl:null,draftWhere:null})},"確認して送信した"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"要確認",note:"送信前の確認で止めました。文面を直して送るか、見送りにしてください。"})},"送らずに止める"));}
+      if(a.draftKind==="リクナビ合格"||a.media==="人材紹介"&&!a.draft){c.append(el("div",{class:"note"},"リクナビHRTechで『合格』→「直近の日程から1週間」「エージェントからの通知」を押します。"));
+        acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"送信待ち",sendKind:"リクナビ合格",sendText:"",approvedAt:now,note:"承認済み。数分以内にリクナビHRTechで合格を押します。"})},"承認して合格を押す"));}
+      else{const ta=el("textarea",{rows:"14",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=a.draft||"";
+        c.append(el("div",{class:"note"},"送る文面（"+(a.draftKind||"日程調整")+"・自動処理が作成。直してから承認できます）："+(a.media||"")),ta);
+        if(sendWay(a)==="auto")acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{if(ta.value.includes(SLOT_PH)||!ta.value.trim()){alert("文面を確認してください（空欄や「"+SLOT_PH+"」が残っています）");return;}setApp(a,{status:"送信待ち",sendKind:a.draftKind||"日程調整",sendText:ta.value,approvedAt:now,note:"承認済み。数分以内に"+a.media+"で送信します。"});}},"この文面で送る"));
+        else acts.append(el("button",{class:"btn",onclick:e=>{navigator.clipboard.writeText(ta.value).then(()=>{e.target.textContent="コピーしました";});}},"文面をコピー"),a.draftUrl?el("a",{class:"btn",href:a.draftUrl,target:"_blank",rel:"noopener"},"媒体のメッセージ画面を開く"):null,
+          el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"日程調整中",confirmedSend:true,sentAt:now,note:"手動で送信済み",draft:null,draftUrl:null,draftWhere:null})},"手動で送った"));}
+      acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"要確認",note:"送信前の確認で止めました。文面を直して送るか、見送りにしてください。"})},"送らずに止める"));}
+    else if(a.status==="送信待ち"){
+      if(a.sendText){const pre=el("pre",{style:"white-space:pre-wrap;font-size:12px;background:var(--bg-soft,#f6f6f6);padding:8px;border-radius:6px;max-height:180px;overflow:auto"});pre.textContent=a.sendText;c.append(pre);}
+      acts.append(el("span",{class:"muted"},"承認済み（"+when(a.approvedAt)+"）。数分以内に送信し、送ったら「日程調整中」に変わります。"),
+        el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"送信確認待ち",draft:a.sendText,draftKind:a.sendKind,note:"承認を取り消しました。文面を直して承認してください。"})},"承認を取り消す"));}
     else if((isAfter(a)||a.status==="日程確定")&&!opt.today){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
       else {const ivr=ivFor(a);const rr=ivr&&(ivr.rounds||[]).find(x=>x.round===roundOf(a));
@@ -940,7 +982,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     left.append(kp);
     if(todays().length)left.append(todaySection());
     const todo=el("div",{class:"todo"});
-    [["書類選考待ち",kindRows("doc").length,"docs"],["面接後の判断",kindRows("after").length,"after"],["送信の確認",state.apps.filter(a=>a.status==="送信確認待ち").length,"sched"],["返信待ち",replies().length,"replies"],["依頼の要確認",state.reqs.filter(r=>r.status==="要確認").length,"requests"]]
+    [["書類選考待ち",kindRows("doc").length,"docs"],["面接後の判断",kindRows("after").length,"after"],["文面の承認",state.apps.filter(a=>["通過","送信確認待ち"].includes(a.status)).length,"sched"],["返信待ち",replies().length,"replies"],["依頼の要確認",state.reqs.filter(r=>r.status==="要確認").length,"requests"]]
       .forEach(([l,n,g])=>todo.append(el("button",{onclick:()=>go(g)},n?el("span",{class:"dot"}):null,el("span",{class:"tn"},n),l)));
     left.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"やること")),todo));
     const two=el("div",{class:"two"});
@@ -979,7 +1021,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const vAfter=()=>taskView("after","面接後の判断","面接が終わった人です。次の面接（2次・3次…）に進めるか、内定か、見送りかを決めてください。",true);
   function vTasks(){
     const box=el("div",{class:"col"},title("確認・要対応","送信前の確認と、自動処理で止まったもの。"));
-    [["send","送信の確認","自動処理が作った文面をコピーして、媒体のメッセージ欄から送ってください"],["check","要確認","自動処理で止まったもの"]].forEach(([k,h,sub])=>{const rs=kindRows(k).filter(byJob).filter(matchQ).sort(asc("appliedAt"));
+    [["send","文面の承認","文面を確認して「この文面で送る」を押すと、数分以内に送信します"],["check","要確認","自動処理で止まったもの"]].forEach(([k,h,sub])=>{const rs=kindRows(k).filter(byJob).filter(matchQ).sort(asc("appliedAt"));
       box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},h+"（"+rs.length+"）"),el("span",{class:"muted"},sub)),list(rs,"ありません",{compact:true})));});
     return box;}
   function vReplies(){const rows=replies().filter(matchQ).sort((a,b)=>String(a.reply.at).localeCompare(String(b.reply.at)));return el("div",{class:"col"},title("返信待ち","媒体で相手から連絡が来ていて、こちらがまだ返していない人。"),list(rows,"返信待ちの人はいません"));}
@@ -990,14 +1032,14 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   }
   function vSched(){
     const td=today();const RD=(state.settings&&state.settings.remindDays)||7;
-    const conf=state.apps.filter(a=>a.status==="送信確認待ち").filter(byJob).filter(matchQ);
-    const adj=state.apps.filter(a=>["通過","日程調整中"].includes(a.status)).filter(byJob).filter(matchQ);
+    const conf=state.apps.filter(a=>["通過","送信確認待ち","送信待ち"].includes(a.status)).filter(byJob).filter(matchQ);
+    const adj=state.apps.filter(a=>["日程調整中"].includes(a.status)).filter(byJob).filter(matchQ);
     const fixed=state.apps.filter(a=>a.status==="日程確定"&&ivDate(a)>td).filter(byJob).filter(matchQ).sort(asc("interviewAt"));
     const box=el("div",{class:"col"},title("日程・面談","上から「今日」「これから」「日程調整中」の順。1次はTimeRex、2次以降の対面は面接者のサイボウズの空きで調整します。"),jobChips(state.apps));
     // 1. 今日・記録待ち
     box.append(todaySection());
     // 2. 送信の確認
-    if(conf.length)box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"送信の確認（"+conf.length+"）"),el("span",{class:"muted"},"最初の数件は内容を確認してから送ります")),list(conf,"",{compact:true})));
+    if(conf.length)box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"文面の承認（"+conf.length+"）"),el("span",{class:"muted"},"文面を確認して「この文面で送る」を押すと、数分以内に媒体から送信します")),list(conf,"",{compact:true})));
     // 3. これからの面談
     const tb=el("table",{class:"stbl2 left"},el("thead",{},el("tr",{},...["日時","名前","職種","面接","形式","面接者","媒体"].map(h=>el("th",{},h)))));const b=el("tbody");
     fixed.forEach(a=>{const d=-days(a.interviewAt);b.append(el("tr",{},el("td",{class:"num"},when(a.interviewAt),String(a.interviewAt).length<=10?el("span",{class:"sub"},"時間未登録（次の自動処理でTimeRex・サイボウズから入ります）"):null,d<=1?el("span",{class:"soon"},d===1?"明日":""):null),el("th",{},el("button",{class:"linkname",onclick:()=>openDetail(a)},a.name)),el("td",{},a.job||""),el("td",{},roundOf(a)),el("td",{},a.interviewMode||"—"),el("td",{},a.interviewer||"—"),el("td",{},a.media||"")));});
@@ -1087,10 +1129,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"ログインできる人")),el("div",{class:"tbl"},el("table",{},el("thead",{},el("tr",{},...["メール","表示名","権限","状態","最終ログイン",""].map(h=>el("th",{},h)))),ub)),f,
       el("span",{class:"muted"},"ここにないメールアドレスではログインできません（確認コードも送られません）。無効にすると、その人はすぐにログアウトされます。")));
     const s=state.settings||{};
-    const sf=el("form",{class:"req",onsubmit:async e=>{e.preventDefault();const fd=new FormData(sf);await upd("meta/settings",{timerexUrl:fd.get("t1"),timerexUrlOnline:fd.get("t2"),autoSend:fd.get("auto")==="1"});banner("保存しました。");render();}},
+    const sf=el("form",{class:"req",onsubmit:async e=>{e.preventDefault();const fd=new FormData(sf);await upd("meta/settings",{timerexUrl:fd.get("t1"),timerexUrlOnline:fd.get("t2")});banner("保存しました。");render();}},
       el("label",{class:"wide"},"1次（カジュアル面談）のTimeRex URL",el("input",{name:"t1",value:s.timerexUrl||""})),
-      el("label",{class:"wide"},"2次以降・オンライン面接のTimeRex URL（空ならサイボウズの空きから候補日を出します）",el("input",{name:"t2",value:s.timerexUrlOnline||""})),
-      el("label",{},"日程調整の送信",el("select",{name:"auto"},el("option",{value:"0",selected:s.autoSend?null:true},"最初の"+(s.confirmQuota||3)+"件は確認"),el("option",{value:"1",selected:s.autoSend?true:null},"自動で送る"))),
+      el("label",{class:"wide"},"2次以降・オンライン面接のTimeRex URL（空なら2次以降は候補日時を文面に入れて送ります）",el("input",{name:"t2",value:s.timerexUrlOnline||""})),
       el("div",{style:"display:flex;align-items:flex-end"},el("button",{class:"btn pri",type:"submit"},"保存")));
     box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"日程調整")),sf));
     const sb=el("button",{class:"btn",onclick:async()=>{if(!confirm("応募者管理シートの内容で、ボードの進捗を合わせ直します。ふだんはボードからシートへ書き込む一方向なので、シートを手で直したときだけ使ってください。実行しますか？"))return;sb.disabled=true;sm.textContent="取り込んでいます…（30秒ほど）";
@@ -1106,7 +1147,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(!state.me)return;
     const nav=$("#nav");nav.textContent="";
     VIEWS.filter(v=>!v.admin||state.me.admin).forEach(v=>{const n=v.badge?v.badge():0;nav.append(el("button",{"aria-current":state.view===v.id?"page":null,onclick:()=>go(v.id),html:svg(v.icon)+'<span class="lbl"></span>'+(n?'<span class="badge">'+n+'</span>':"")}));nav.lastChild.querySelector(".lbl").textContent=v.label;});
-    const s=state.settings;$("#mode").textContent="日程調整の送信："+(!s?"–":(s.autoSend?"自動":"最初の"+(s.confirmQuota||3)+"件は確認（残り"+Math.max(0,(s.confirmQuota||3)-(s.confirmedCount||0))+"件）"));
+    const s=state.settings;$("#mode").textContent="日程調整：ボードで文面を承認→数分以内に送信";
     $("#foot").textContent="";$("#foot").append("自動処理：毎日 8〜20時の毎時",el("br"),s&&s.lastSync?"最終取り込み "+when(s.lastSync):"まだ取り込みがありません");
     $("#who").textContent=state.me.name+(state.me.admin?"（管理者）":"");
     const d=new Date();$("#date").textContent=d.getFullYear()+"/"+z(d.getMonth()+1)+"/"+z(d.getDate())+" "+"日月火水木金土"[d.getDay()]+"曜日";
