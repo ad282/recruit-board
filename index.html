@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261202210636";
+  const BUILD="20261202213058";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1155,7 +1155,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const nav=$("#nav");nav.textContent="";
     VIEWS.filter(v=>!v.admin||state.me.admin).forEach(v=>{const n=v.badge?v.badge():0;nav.append(el("button",{"aria-current":state.view===v.id?"page":null,onclick:()=>go(v.id),html:svg(v.icon)+'<span class="lbl"></span>'+(n?'<span class="badge">'+n+'</span>':"")}));nav.lastChild.querySelector(".lbl").textContent=v.label;});
     const s=state.settings;$("#mode").textContent="日程調整：ボードで文面を承認→数分以内に送信";
-    $("#foot").textContent="";$("#foot").append("自動処理：毎日 8〜20時の毎時",el("br"),s&&s.lastSync?"最終取り込み "+when(s.lastSync):"まだ取り込みがありません");
+    $("#foot").textContent="";$("#foot").append("自動処理：毎日 8〜24時の毎時",el("br"),s&&s.lastSync?"最終取り込み "+when(s.lastSync):"まだ取り込みがありません");
     $("#who").textContent=state.me.name+(state.me.admin?"（管理者）":"");
     const d=new Date();$("#date").textContent=d.getFullYear()+"/"+z(d.getMonth()+1)+"/"+z(d.getDate())+" "+"日月火水木金土"[d.getDay()]+"曜日";
     const cj=$("#curjob");cj.textContent="";cj.hidden=!state.selJob;
