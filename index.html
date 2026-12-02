@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261202122745";
+  const BUILD="20261202123337";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -467,7 +467,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(online&&st.timerexUrlOnline)return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接（オンライン・60分）にお進みいただきたく、ご連絡いたしました。\n\n下記のURLから、ご都合のよい日時をお選びください。\n"+st.timerexUrlOnline+"\nご希望の日時が見当たらない場合は、このメッセージにご返信ください。"+tail;
     // 2次以降：基本は来社。日程は先方から候補日をいくつかもらう（2026-12-02 指示）
     const place=online?"形式：オンライン（URLは日程確定後にお送りします）":"場所：弊社オフィス（ぜひ一度ご来社いただき、オフィスの雰囲気も見ていただければと思います）\n※詳しい場所は日程確定時にご案内します。ご来社が難しい場合はオンラインでも対応いたしますので、お気軽にお知らせください。";
-    return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接にお進みいただきたく、ご連絡いたしました。\n\n"+place+"\n所要時間：60分程度\n面接担当："+(nr.interviewer||"内田")+"\n\nお手数ですが、ご都合のよい日時の候補を3つほどお知らせいただけますでしょうか。\n（例：12/8(月) 14:00〜、12/9(火) 10:00〜 など）\nいただいた候補から調整のうえ、確定のご連絡をいたします。"+tail;
+    return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接にお進みいただきたく、ご連絡いたしました。\n\n"+place+"\n所要時間：60分程度\n面接担当："+(nr.interviewer||"内田")+"\n\nお手数ですが、ご都合のよい日時の候補を3つほどお知らせいただけますでしょうか。\n（例：「12月8日 14時以降」「12月9日 午前中」など）\nいただいた候補から調整のうえ、確定のご連絡をいたします。"+tail;
   }
   function startCompose(a,nr){state.nexting=null;state.composing={id:a.id,nr,text:composeText(a,nr)};render();}
   function composeForm(a){
