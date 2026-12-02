@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261202123337";
+  const BUILD="20261202210636";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -358,7 +358,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const ROUNDS=["1次","2次","3次","4次","5次"];
   const INTERVIEWERS=["内田","折山"];
   const ENDED=["見送り","辞退","欠席","内定"];
-  const state={view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
+  const state={rkMode:{},view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
   try{const v=localStorage.getItem(NS+"view");if(v&&VIEWS.some(x=>x.id===v))state.view=v;const j=localStorage.getItem(NS+"job");if(j)state.selJob=j;}catch(e){}
   const $=s=>document.querySelector(s);
   const z=n=>String(n).padStart(2,"0");
@@ -447,7 +447,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function nextForm(a){
     const cur=a.status==="未選考"||a.status==="要確認"?null:roundOf(a);const def=cur?nextRound(cur):"1次";
     const f=el("form",{class:"inline-form",onsubmit:e=>{e.preventDefault();const fd=new FormData(f);const r=fd.get("round"),mode=fd.get("mode"),who=fd.get("who");state.nexting=null;
-      startCompose(a,{round:r,mode:r==="1次"?"オンライン（TimeRex）":mode,interviewer:who,requestedAt:new Date().toISOString()});}},
+      startCompose(a,{round:r,mode:r==="1次"&&sendWay(a)!=="recruit"?"オンライン（TimeRex）":mode,interviewer:who,requestedAt:new Date().toISOString()});}},
       el("label",{},"面接",el("select",{name:"round"},...ROUNDS.map(r=>el("option",{selected:r===def?true:null},r)))),
       el("label",{},"形式",el("select",{name:"mode"},el("option",{selected:true},"対面"),el("option",{},"オンライン"))),
       el("label",{},"面接者",el("select",{name:"who"},...INTERVIEWERS.map(x=>el("option",{},x)),el("option",{},"内田・折山"))),
@@ -459,6 +459,10 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const AUTO_MEDIA=["AMBI","ミドルの転職","Green","YOUTRUST"];
   const SLOT_PH="（日時を入れてください）";
   const sendWay=a=>a.media==="人材紹介"?"recruit":(AUTO_MEDIA.includes(a.media)?"auto":"manual");
+  // リクナビHRTech（人材紹介）は1次から来社が基本・場合によってオンライン（2026-12-02 指示）。ほかの媒体の1次はTimeRex
+  const first1=a=>sendWay(a)==="recruit"?"対面":"オンライン（TimeRex）";
+  const RK_PLACE={"対面":"〒107-0062 東京都港区南青山3-1-3 スプライン青山東急ビル5F 株式会社ExKey（ご来社が難しい場合はオンラインも可）","オンライン":"オンライン（URLは日程確定後にご案内します）"};
+  function recruitMode(nr,id){const s=el("select",{},el("option",{value:"対面"},"来社（基本）"),el("option",{value:"オンライン"},"オンライン"));if(state.rkMode[id])nr.mode=state.rkMode[id];s.value=/オンライン/.test(nr.mode||"")?"オンライン":"対面";const p=el("div",{class:"note"});const up=()=>{nr.mode=s.value;state.rkMode[id]=s.value;p.textContent="面接場所に入れる内容："+RK_PLACE[s.value];};s.addEventListener("change",up);up();return el("div",{},el("label",{},"面接の形式　",s),p);}
   function composeText(a,nr){
     const name=(a.name||"").trim(),sei=name.split(/[\s　]+/)[0]||name;const st=state.settings||{};
     const head=name+"様\n\nお世話になっております。\n株式会社ExKeyの内田です。\n\n",tail="\n\nどうぞよろしくお願いいたします。\n\n株式会社ExKey\n内田";
@@ -476,6 +480,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     box.append(el("div",{class:"note"},nr.round+"面接（"+(nr.mode||"")+"・面接者 "+(nr.interviewer||"内田")+"）の日程調整 ／ "+(a.media||"")));
     if(way==="recruit"){
       box.append(el("div",{class:"note"},"リクナビHRTech（人材紹介）はメッセージを送りません。承認すると、自動処理が「選考結果/終了」で『合格』→日程調整方法「直近の日程から1週間」「エージェントからの通知」を押します。"));
+      box.append(recruitMode(nr,a.id));
       box.append(el("div",{class:"acts"},el("button",{class:"btn pri",onclick:()=>{state.composing=null;setApp(a,{status:"送信待ち",sendKind:"リクナビ合格",sendText:"",nextRound:nr,decidedAt:now,approvedAt:now,note:"承認済み。数分以内にリクナビHRTechで合格を押します。"});}},"承認して合格を押す"),el("button",{class:"btn",onclick:()=>{state.composing=null;render();}},"やめる")));
       return box;}
     const ta=el("textarea",{rows:"16",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=cp.text;ta.addEventListener("input",()=>{cp.text=ta.value;});
@@ -513,11 +518,12 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(state.composing&&state.composing.id===a.id){c.append(composeForm(a));return c;}
     if(a.status==="未選考"||a.status==="要確認"){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
-      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,{round:"1次",mode:"オンライン（TimeRex）",interviewer:"内田",requestedAt:now})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
-    }else if(a.status==="通過"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,a.nextRound||{round:"1次",mode:"オンライン（TimeRex）",interviewer:"内田"})},"文面を作って送る"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
+      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,{round:"1次",mode:first1(a),interviewer:"内田",requestedAt:now})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
+    }else if(a.status==="通過"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,a.nextRound||{round:"1次",mode:first1(a),interviewer:"内田"})},"文面を作って送る"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
     else if(a.status==="送信確認待ち"){
-      if(a.draftKind==="リクナビ合格"||a.media==="人材紹介"&&!a.draft){c.append(el("div",{class:"note"},"リクナビHRTechで『合格』→「直近の日程から1週間」「エージェントからの通知」を押します。"));
-        acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"送信待ち",sendKind:"リクナビ合格",sendText:"",approvedAt:now,note:"承認済み。数分以内にリクナビHRTechで合格を押します。"})},"承認して合格を押す"));}
+      if(a.draftKind==="リクナビ合格"||a.media==="人材紹介"&&!a.draft){const rn=Object.assign({},a.nextRound||{round:a.currentRound?nextRound(a.currentRound):"1次",mode:"対面",interviewer:"内田"});
+        c.append(el("div",{class:"note"},"リクナビHRTechで『合格』→「直近の日程から1週間」「エージェントからの通知」を押します。（"+rn.round+"面接・面接者 "+(rn.interviewer||"内田")+"）"),recruitMode(rn,a.id));
+        acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"送信待ち",sendKind:"リクナビ合格",sendText:"",nextRound:rn,approvedAt:now,note:"承認済み。数分以内にリクナビHRTechで合格を押します。"})},"承認して合格を押す"));}
       else{const ta=el("textarea",{rows:"14",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=a.draft||a.sendText||composeText(a,a.nextRound||{round:roundOf(a),mode:"対面",interviewer:"内田"});
         c.append(el("div",{class:"note"},"送る文面（"+(a.draftKind||"日程調整")+(a.draft?"・自動処理が作成":"・ボードで作成")+"。直してから承認できます）："+(a.media||"")),ta);
         if(sendWay(a)==="auto")acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{if(ta.value.includes(SLOT_PH)||!ta.value.trim()){alert("文面を確認してください（空欄や「"+SLOT_PH+"」が残っています）");return;}setApp(a,{status:"送信待ち",sendKind:a.draftKind||"日程調整",sendText:ta.value,approvedAt:now,note:"承認済み。数分以内に"+a.media+"で送信します。"});}},"この文面で送る"));
