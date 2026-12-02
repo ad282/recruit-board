@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261202213058";
+  const BUILD="20261203085503";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -358,7 +358,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const ROUNDS=["1次","2次","3次","4次","5次"];
   const INTERVIEWERS=["内田","折山"];
   const ENDED=["見送り","辞退","欠席","内定"];
-  const state={rkMode:{},view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
+  const state={rkMode:{},view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",media:"すべて",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
   try{const v=localStorage.getItem(NS+"view");if(v&&VIEWS.some(x=>x.id===v))state.view=v;const j=localStorage.getItem(NS+"job");if(j)state.selJob=j;}catch(e){}
   const $=s=>document.querySelector(s);
   const z=n=>String(n).padStart(2,"0");
@@ -1098,28 +1098,44 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"今月のスカウト状況"),el("button",{class:"more",onclick:()=>go("requests")},"リストアップ・送付を依頼する")),el("div",{class:"tbl"},tb)));
   }
   // 面接実施：何次まで実施したか（シートの「面接実施」列があればそれも見る）
-  function ivDone(a){
+  function ivN(a){
     const f=a.fields||{};const s1=String(f["1次選考"]||"").trim(),s2=String(f["2次選考"]||"").trim(),ss=String(a.sheetStatus||"");
-    if(a.status==="欠席"||/バック|欠席/.test(s1+s2))return el("span",{class:"st red"},"欠席");
+    if(a.status==="欠席"||/バック|欠席/.test(s1+s2))return -1;
     let n=0;
     if(s1||["実施済み","選考中","内定"].includes(a.status)&&roundOf(a)==="1次"||/二次|三次|内定|採用見送り\((一|二)次\)/.test(ss)||(f["面接実施"]&&f["面接実施"]!=="FALSE"))n=1;
     if(s2||/三次|採用見送り\(二次\)/.test(ss)||(/二次面接日程確定/.test(ss)&&a.status==="実施済み"))n=2;
     const cr=ROUNDS.indexOf(a.currentRound||"");if(a.status==="実施済み"&&cr+1>n)n=cr+1;
     if(String(f["3次選考"]||"").trim())n=Math.max(n,3);
-    return n?el("span",{class:"st green"},n+"次まで実施"):el("span",{class:"muted"},"—");
+    return n;
   }
+  function ivDone(a){const n=ivN(a);if(n<0)return el("span",{class:"st red"},"欠席");return n?el("span",{class:"st green"},n+"次まで実施"):el("span",{class:"muted"},"—");}
   function vAll(){
     const groups={"進行中":a=>!ENDED.includes(a.status),"終了（見送り・辞退・欠席・内定）":a=>ENDED.includes(a.status),"すべて":()=>true};
     if(!groups[state.stFilter])state.stFilter="進行中";
     const f=el("div",{class:"filters"});Object.keys(groups).forEach(g=>f.append(el("button",{class:"chip","aria-pressed":String(state.stFilter===g),onclick:()=>{state.stFilter=g;render();}},g)));
-    const rows=state.apps.filter(groups[state.stFilter]).filter(byJob).filter(matchQ).sort((x,y)=>String(y.appliedAt||"").localeCompare(String(x.appliedAt||"")));
+    // 媒体の絞り込み（2026-12-03 指示：媒体ごとに結果がわかるように）
+    const MED=a=>{const m=String(a.media||"").trim();return /^green$/i.test(m)?"Green":m==="BIZREACH"?"ビズリーチ":/^doda$/i.test(m)?"doda":m||"不明";};
+    const meds=["すべて",...[...new Set(state.apps.map(MED))].sort((x,y)=>state.apps.filter(a=>MED(a)===y).length-state.apps.filter(a=>MED(a)===x).length)];
+    if(!meds.includes(state.media||"すべて"))state.media="すべて";const selM=state.media||"すべて";
+    const byMed=a=>selM==="すべて"||MED(a)===selM;
+    const mf=el("div",{class:"filters"},el("span",{class:"muted",style:"align-self:center"},"媒体"));meds.forEach(m=>mf.append(el("button",{class:"chip","aria-pressed":String(selM===m),onclick:()=>{state.media=m;render();}},m+(m==="すべて"?"":"（"+state.apps.filter(a=>MED(a)===m&&byJob(a)).length+"）"))));
+    // 結果の内訳（状態の絞り込みに関係なく、媒体・職種・検索に合う全員）
+    const pool=state.apps.filter(byMed).filter(byJob).filter(matchQ);
+    const shoNG=a=>/書類選考NG|書類NG/.test(a.sheetStatus||"")||(a.status==="見送り"&&!a.currentRound&&ivN(a)<=0);
+    const RES=[["応募",()=>true],["書類選考中",a=>a.status==="未選考"],["書類NG",shoNG],["面接の日程調整中",a=>["通過","送信確認待ち","送信待ち","日程調整中"].includes(a.status)],["面接予定",a=>a.status==="日程確定"],["面接実施",a=>ivN(a)>0],["面接後の見送り",a=>a.status==="見送り"&&!shoNG(a)],["辞退・欠席",a=>["辞退","欠席"].includes(a.status)],["内定",a=>a.status==="内定"],["要確認",a=>a.status==="要確認"]];
+    const total=pool.length;const sum=el("div",{class:"filters",style:"gap:6px 14px"});
+    RES.forEach(([k,fn],i)=>{const n=pool.filter(fn).length;if(i&&!n)return;sum.append(el("span",{},el("span",{class:"muted"},k+" "),el("b",{},String(n)),i&&total&&k!=="応募"?el("span",{class:"muted"},"（"+Math.round(n*100/total)+"%）"):null));});
+    const sumCard=el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},(selM==="すべて"?"全媒体":selM)+"の結果"),el("span",{class:"muted"},"進行中・終了をまとめた全員。％は応募に対する割合。面接実施は1次以上を実施した人")),sum);
+    const rows=state.apps.filter(groups[state.stFilter]).filter(byMed).filter(byJob).filter(matchQ).sort((x,y)=>String(y.appliedAt||"").localeCompare(String(x.appliedAt||"")));
     const F=(a,k)=>(a.fields||{})[k]||"";
+    // n次選考日：シートに入っていなければ、ボードの確定日時（interviewAt）を出す（2026-12-03 指示）
+    const ivDate=(a,r)=>{const v=F(a,r+"選考日");if(v)return v;if(a.interviewAt&&roundOf(a)===r&&["日程確定","実施済み","選考中","内定","見送り","辞退","欠席"].includes(a.status))return when(a.interviewAt);return "";};
     const tb=el("table",{},el("thead",{},el("tr",{},...["応募日","名前","媒体・経路","状態","進捗（シート）","面接実施","年齢","前職","1次選考日","1次選考","2次選考日","2次選考","備考"].map(h=>el("th",{},h)))));const b=el("tbody");
     rows.forEach(a=>b.append(el("tr",{},el("td",{class:"num"},md(a.appliedAt)),el("td",{},el("button",{class:"linkname",onclick:()=>openDetail(a)},a.name)),el("td",{},(a.media||"")+(a.route?"・"+a.route:"")),
       el("td",{},el("span",{class:"st "+(STATUS_COLOR[a.status]||"grey")},pillText(a))),el("td",{},a.sheetStatus||""),el("td",{},ivDone(a)),el("td",{class:"num"},a.age||""),el("td",{},a.company||""),
-      el("td",{class:"num"},F(a,"1次選考日")),el("td",{},F(a,"1次選考")),el("td",{class:"num"},F(a,"2次選考日")),el("td",{},F(a,"2次選考")),el("td",{style:"max-width:220px;white-space:normal"},F(a,"備考")))));
+      el("td",{class:"num"},ivDate(a,"1次")),el("td",{},F(a,"1次選考")),el("td",{class:"num"},ivDate(a,"2次")),el("td",{},F(a,"2次選考")),el("td",{style:"max-width:220px;white-space:normal"},F(a,"備考")))));
     if(!rows.length)b.append(el("tr",{},el("td",{colspan:"13",class:"muted"},state.loaded?"該当する応募者はいません":"読み込み中…")));tb.append(b);
-    return el("div",{class:"col"},title("応募者一覧",rows.length+"人"),el("div",{style:"display:flex;flex-wrap:wrap;gap:12px"},f,jobChips(state.apps)),el("section",{class:"card"},el("div",{class:"tbl"},tb)));
+    return el("div",{class:"col"},title("応募者一覧",rows.length+"人"),el("div",{style:"display:flex;flex-wrap:wrap;gap:12px"},f,jobChips(state.apps)),mf,sumCard,el("section",{class:"card"},el("div",{class:"tbl"},tb)));
   }
   function vSettings(){
     const box=el("div",{class:"col"},title("設定","ログインできる人と、日程調整の設定。管理者だけが変更できます。"));
