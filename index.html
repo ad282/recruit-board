@@ -344,6 +344,28 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .ol-row b{font-family:var(--f-num);font-size:22px}.ol-row span{font-size:12px;color:var(--ink-2);margin-left:6px}
 .ol-calc{font-size:13px;line-height:1.8}.ol-calc b{font-family:var(--f-num)}.ol-calc b.big{font-size:15px;color:var(--accent)}
 .plan-side{margin-top:10px}.plan-side h4{font-size:12px;color:var(--muted,#667);margin:0 0 4px;font-weight:600}
+/* 経験者見込みの人のその後 */
+.now.exp{grid-template-columns:repeat(7,minmax(0,1fr))}
+.now.exp .k-ng b{color:#c0392b}.now.exp .k-go b{color:#1e8449}
+.exp-say{margin:10px 0 8px;font-size:13px}
+.oc{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:#eef1f6;color:#445}
+.oc-ng{background:#fdecea;color:#b03a2e}.oc-go{background:#e8f6ee;color:#1e7a46}.oc-ok{background:#1e8449;color:#fff}
+@media (max-width:760px){.now.exp{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 計画と実績のズレ */
+.gap-sum{display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
+.gap-sum>div{flex:1 1 260px;background:#f5f7fb;border-radius:10px;padding:10px 12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gap-sum .l{font-size:12px;color:#667}.gap-sum b{font-size:15px}
+.gap-sum .down,.stbl2 td.down{color:#c0392b;font-weight:600}.gap-sum .up,.stbl2 td.up{color:#1e8449;font-weight:600}
+.gap-h{margin:14px 0 6px;font-size:14px}.gap-acts{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+.small{font-size:11px;margin-top:8px}
+/* 週ごとの応募数（媒体別） */
+.stack.mstack{background:transparent;width:22px}
+.stack.mstack>div{width:100%}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}
+.trend-say{margin:10px 0;font-size:13px;line-height:1.8}.trend-say .up{color:#1e8449}.trend-say .down{color:#c0392b}
+.wk-tbl{margin-top:6px}.wk-tbl td.zero{color:#c3c8d2}.wk-tbl th.curwk{color:#8a93a3}.wk-tbl tr.tot td{border-top:2px solid #e3e7ef;font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.tbl-scroll{overflow-x:auto}
 
 </style>
 </head>
@@ -371,7 +393,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203205827";
+  const BUILD="20261203211116";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -925,7 +947,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   // ---------------------------------------------------------------- 媒体実績（全期間の応募履歴から。期間を自由に選べる）
   const CUR_FROM="2026-10-01"; // 今動いている採用期間の開始（シートの「実績進捗(10/1~)」）
   function histKeys(){const j=state.selJob;if(j&&j!=="すべての職種")return [JOBKEY[j]];return activeJobs().map(x=>JOBKEY[x]);}
-  function histRows(){const out=[];histKeys().forEach(k=>{const h=state.hist&&state.hist[k];if(!h)return;h.rows.forEach(r=>{const d=String(r[0]);out.push({d:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),media:h.media[r[1]],route:h.route[r[2]]||"",f:r[3],job:h.job});});});return out;}
+  function histRows(){const out=[];histKeys().forEach(k=>{const h=state.hist&&state.hist[k];if(!h)return;h.rows.forEach(r=>{const d=String(r[0]);out.push({d:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),media:h.media[r[1]],route:h.route[r[2]]||"",f:r[3],job:h.job,ex:r.length>4?r.slice(4):null});});});return out;}
   function histMin(){const r=histRows();return r.length?r.reduce((m,x)=>x.d<m?x.d:m,"9999"):CUR_FROM;}
   const normRoute=r=>{r=String(r||"").replace(/株式会社|\s/g,"");if(/geekly|ギークリー/i.test(r))return "ギークリー";if(/パーソル/.test(r))return "パーソルキャリア";if(/ワークポート/.test(r))return "ワークポート";if(/heartfull/i.test(r))return "Heart Full";if(/インディード|リクルート/.test(r))return r.includes("インディード")?"インディードリクルートパートナーズ":"リクルート";return r||"（不明）";};
   const openSub={};
@@ -1046,6 +1068,24 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const g=el("div",{class:"now"});items.forEach(([l,n,s])=>g.append(el("div",{class:n?"":"zero"},el("b",{},n),el("span",{class:"l"},l),s?el("span",{class:"s"},s):null)));
     return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"いま動いている人"),el("span",{class:"muted"},"期間に関係なく、"+md(CUR_FROM)+"以降に応募した人の今の状態")),g,schedOutlook(),nowByMedia());
   }
+  // 経験者見込みの人のその後（面接して見送り・辞退・2次へ・まだ面接前）2026-12-03
+  function expOutcome(x){const f=x.f;
+    if(f&32)return ["内定","ok"];if(f&8192)return ["面接して見送り","ng"];if(f&128)return [(f&64)?"辞退（2次以降のあと）":(f&2)?"辞退（1次のあと）":"辞退・欠席（面接前）","ng"];
+    if(f&4096)return ["2次以降 予定","go"];if(f&2048)return ["2次以降 日程調整中","go"];if(f&64)return ["2次以降へ進んだ","go"];
+    if(f&2)return ["1次面接済み（判断待ち）","wait"];if(f&512)return ["1次面接 予定（まだ面接前）","wait"];if(f&1024)return ["1次面接 日程調整中","wait"];return [x.ex&&x.ex[5]||"—","wait"];}
+  function expSection(H){
+    const X=H.filter(x=>x.f&4).sort((a,b)=>a.d<b.d?-1:1);
+    const sec=el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"経験者見込みの人のその後"),el("span",{class:"muted"},"シートの「経験者見込み」にチェックがある人（この期間に応募）")));
+    if(!X.length){sec.append(el("div",{class:"muted"},"この期間に経験者見込みの人はいません"));return sec;}
+    const done=X.filter(x=>x.f&2),ng=X.filter(x=>x.f&8192).length,dc=done.filter(x=>(x.f&128)&&!(x.f&8192)).length,go=done.filter(x=>((x.f&64)||(x.f&32))&&!(x.f&128)&&!(x.f&8192)).length,wait=done.length-ng-dc-go,before=X.length-done.length;
+    const kp=[["経験者見込み",X.length,""],["面接した",done.length,""],["面接して見送り",ng,"ng"],["辞退",dc,"ng"],["2次以降へ・内定",go,"go"],["1次の判断待ち",wait,""],["まだ面接前",before,""]];
+    const g=el("div",{class:"now exp"});kp.forEach(([l,n,c])=>g.append(el("div",{class:(n?"":"zero ")+(c?"k-"+c:"")},el("b",{},n),el("span",{class:"l"},l))));
+    const say=done.length?"面接した"+done.length+"人のうち、見送り"+ng+"人・辞退"+dc+"人・2次以降へ"+go+"人"+(wait?"・判断待ち"+wait+"人":"")+"。"+(before?"残り"+before+"人はまだ面接前です（面接前の見立てでチェックが付いている人を含みます）。":""):"まだ誰も面接していません（"+before+"人とも面接前）。";
+    const tb=el("table",{class:"stbl2 left"},el("thead",{},el("tr",{},...["名前","媒体","応募日","1次面接","2次面接","いまの結果"].map(h=>el("th",{},h)))));const b=el("tbody");
+    X.forEach(x=>{const e=x.ex||[];const [lab,cls]=expOutcome(x);const iv=(d,r)=>[d,r].filter(Boolean).join(" ")||"—";
+      b.append(el("tr",{},el("td",{},e[0]||"—"),el("td",{},mName(x.media||"不明")),el("td",{},md(x.d)),el("td",{},iv(e[1],e[2])),el("td",{},iv(e[3],e[4])),el("td",{},el("span",{class:"oc oc-"+cls},lab))));});
+    tb.append(b);sec.append(g,el("p",{class:"exp-say"},say),tb);return sec;
+  }
   function resultFlow(C){
     const S=[["応募",C.応募,""],["書類通過",C.書類通過,"面接の日程調整以降へ"],["1次面接 実施",C.実施,""],["2次以降へ",C.二次,""],["内定",C.内定,""]];
     const flow=el("div",{class:"flow"});
@@ -1092,14 +1132,42 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     tb.append(b);
     return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体別"),el("span",{class:"muted"},"応募日で集計。スカウト送付は月別スカウト表の実績（月単位）。人材紹介の行を押すと紹介会社ごとに開きます")),el("div",{class:"tbl"},tb));
   }
+  // 週（期間が長いときは月）ごとの応募数を、媒体ごとの色で積み上げる。下に媒体×週の表と「伸びている媒体」2026-12-03
+  const MEDIA_COLOR={"Green":"#2e9e5b","AMBI":"#e07b39","ミドルの転職":"#8e5cc4","ビズリーチ":"#2f6fd6","Indeed":"#1f9bb5","人材紹介":"#c9a227","YOUTRUST":"#d6457a","doda":"#7a8699"};
+  const mColor=m=>MEDIA_COLOR[m]||"#9aa3b2";
   function trendSection(H,R){
     const span=(new Date(R.to)-new Date(R.from))/864e5;const byMonth=span>120;
     const key=s=>{if(byMonth)return s.slice(0,7);const d=new Date(s+"T00:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d);};
-    const wk={};H.forEach(x=>{const k=key(x.d);const o=wk[k]=wk[k]||{n:0,iv:0};o.n++;if(x.f&2)o.iv++;});
+    const wk={},tot={};H.forEach(x=>{const k=key(x.d);const m=mName(x.media||"不明");const o=wk[k]=wk[k]||{n:0,iv:0,m:{}};o.n++;if(x.f&2)o.iv++;o.m[m]=(o.m[m]||0)+1;tot[m]=(tot[m]||0)+1;});
     const ks=Object.keys(wk).sort();const mx=Math.max(1,...ks.map(k=>wk[k].n));
-    const ch=el("div",{class:"bars wk"});ks.forEach(k=>ch.append(el("div",{class:"bar"},el("span",{class:"v"},wk[k].n),el("div",{class:"stack",style:"height:"+Math.round(wk[k].n/mx*100)+"%"},el("div",{class:"b2",style:"height:"+(wk[k].n?wk[k].iv/wk[k].n*100:0)+"%"})),el("span",{class:"k"},byMonth?(+k.slice(5))+"月":md(k)+"〜"))));
+    const media=Object.keys(tot).sort((a,b)=>mediaRank(a)-mediaRank(b));
+    const lab=k=>byMonth?(+k.slice(5))+"月":md(k)+"〜";
+    const ch=el("div",{class:"bars wk"});
+    ks.forEach(k=>{const o=wk[k];const st=el("div",{class:"stack mstack",style:"height:"+Math.round(o.n/mx*100)+"%",title:media.filter(m=>o.m[m]).map(m=>m+" "+o.m[m]).join("・")});
+      media.slice().reverse().forEach(m=>{if(o.m[m])st.append(el("div",{style:"height:"+(o.m[m]/o.n*100)+"%;background:"+mColor(m)}));});
+      ch.append(el("div",{class:"bar"},el("span",{class:"v"},o.n),st,el("span",{class:"k"},lab(k))));});
     if(!ks.length)ch.append(el("div",{class:"muted"},"この期間の応募はありません"));
-    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},(byMonth?"月":"週")+"ごとの応募数"),el("span",{class:"legend"},el("i",{class:"lg1"}),"応募 ",el("i",{class:"lg2"}),"うち1次面接まで実施")),ch);
+    const lg=el("span",{class:"legend"},...media.flatMap(m=>[el("i",{style:"background:"+mColor(m)}),m+" "]));
+    // 伸びている媒体：直近2つの区切り（今週は途中なので除く）とその前の2つをくらべる
+    const cur=key(today());const done=ks.filter(k=>k<cur);const last=done.slice(-2),prev=done.slice(-4,-2);
+    const sumK=(arr,m)=>arr.reduce((a,k)=>a+((wk[k]&&wk[k].m[m])||0),0);
+    const unit=byMonth?"月":"週";const trend=[];
+    if(last.length===2&&prev.length===2)media.forEach(m=>{const a=sumK(last,m),b=sumK(prev,m);if(a===b)return;trend.push({m,a,b,d:a-b});});
+    trend.sort((x,y)=>y.d-x.d);
+    const up=trend.filter(x=>x.d>0),dn=trend.filter(x=>x.d<0);
+    const say=el("div",{class:"trend-say"});
+    if(last.length===2&&prev.length===2){
+      const rng=a=>lab(a[0])+"・"+lab(a[1]);
+      say.append(el("div",{class:"muted small"},"直近2"+unit+"（"+rng(last)+"）と、その前の2"+unit+"（"+rng(prev)+"）の応募数をくらべています（今"+unit+"は途中なので除く）"));
+      if(up.length)say.append(el("div",{class:"up"},"伸びている：",...up.map((x,i)=>el("span",{},(i?"・":"")+x.m+" "+x.b+"→"+x.a+"件（+"+x.d+"）"))));
+      if(dn.length)say.append(el("div",{class:"down"},"減っている：",...dn.map((x,i)=>el("span",{},(i?"・":"")+x.m+" "+x.b+"→"+x.a+"件（"+x.d+"）"))));
+      if(!up.length&&!dn.length)say.append(el("div",{class:"muted"},"どの媒体も横ばいです"));
+    }
+    // 媒体×週の表
+    const tb=el("table",{class:"stbl2 wk-tbl"},el("thead",{},el("tr",{},el("th",{},"媒体"),...ks.map(k=>el("th",{class:k===cur?"curwk":""},lab(k)+(k===cur?"（途中）":""))),el("th",{},"合計"))));const b=el("tbody");
+    media.forEach(m=>b.append(el("tr",{},el("td",{},el("i",{class:"dot",style:"background:"+mColor(m)}),m),...ks.map(k=>{const v=(wk[k].m[m])||0;return el("td",{class:v?"":"zero"},v);}),el("td",{},el("b",{},tot[m])))));
+    b.append(el("tr",{class:"tot"},el("td",{},"合計"),...ks.map(k=>el("td",{},wk[k].n)),el("td",{},el("b",{},H.length))));tb.append(b);
+    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},unit+"ごとの応募数（媒体別）"),lg),ch,say,el("div",{class:"tbl-scroll"},tb));
   }
   // スカウトの結果に添えるメモ（文面の変更など、返信率が変わった理由）。分かったら足していく
   const SCOUT_NOTES=[
@@ -1134,6 +1202,44 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       let side=t.rows.map(r=>r.slice(14)).filter(r=>r.some(x=>cv(x)));const c0=Math.min(...side.map(r=>r.findIndex(x=>cv(x))).filter(i=>i>=0));if(isFinite(c0))side=side.map(r=>r.slice(c0));const sct=side.length>1?cleanTable(side):null;
       sec.append(el("div",{class:"st-block"},el("h3",{},(jobs.length>1?j+"　":"")+cv(t.title).replace(/\s+/g," ")),ct,sct?el("div",{class:"plan-side"},el("h4",{},"表の右側のメモ"),sct):null));});
     if(!any)sec.append(el("div",{class:"muted"},"シートに「計画」の表がありません"));return sec;
+  }
+  // 計画と実績の乖離（計画表の「率」と今の実績の率をくらべ、足りない分と埋め方を出す）2026-12-03
+  function planGapSection(H,R){
+    const jobs=(!state.selJob||state.selJob==="すべての職種")?activeJobs():[state.selJob];
+    const sec=el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"計画と実績のズレ・埋め方"),el("span",{class:"muted"},"計画表の応募率・面接率と、この期間の実績の率をくらべています")));let any=false;
+    const pct=v=>v==null?"—":(Math.round(v*10)/10)+"%";const sg=v=>(v>0?"+":"")+(Math.round(v*10)/10);
+    jobs.forEach(j=>{const key=JOBKEY[j];const s=state.stats&&state.stats[key];if(!s)return;const ts=(s.tables||[]).filter(t=>/^計画/.test(cv(t.title))&&t.rows&&t.rows.length>1);const t=ts[ts.length-1];if(!t)return;
+      const head=t.rows[0].map(h=>cv(h).replace(/\s/g,""));const ci=re=>head.findIndex(h=>re.test(h));const cS=ci(/^スカウト$/),cA=ci(/^応募$/),cAR=ci(/^応募率$/),cI=ci(/^面談$/),cIR=ci(/^面接率$/);if(cA<0||cI<0)return;
+      const sp=state.scoutplan&&state.scoutplan[key];const y0=R.from.slice(0,7),y1=R.to.slice(0,7);
+      const rows=[];t.rows.slice(1).forEach(r=>{const m=mName(cv(r[0]));if(!m||/TOTAL|合計/.test(m))return;
+        const S=cS>=0?num(r[cS])||0:0,A=num(r[cA])||0,I=num(r[cI])||0,pAR=cAR>=0?num(r[cAR]):null,pIR=cIR>=0?num(r[cIR]):(A?I/A*100:null);
+        if(!A&&!I&&!S)return;
+        const hx=H.filter(x=>x.job===j&&mName(x.media||"")===m);const n=hx.length,iv=hx.filter(x=>x.f&2).length,pl=hx.filter(x=>x.f&512).length;
+        const aIR=n?(iv+pl)/n*100:null;let sends=0,apps=0;
+        if(sp)sp.months.forEach(mo=>{if(mo.ym<y0||mo.ym>y1)return;mo.rows.forEach(x=>{if(mName(x[0])===m){sends+=x[3]||0;apps+=x[4]||0;}});});
+        const aAR=sends?apps/sends*100:null;
+        const eA=S&&aAR!=null?S*aAR/100:A;const eI=aIR!=null?eA*aIR/100:I;
+        const acts=[];const note=SCOUT_NOTES.find(z=>z.job===j&&z.media===m);
+        if(S&&pAR&&aAR!=null&&aAR<pAR*0.9){const need=Math.ceil(A/(aAR/100));acts.push("応募率が計画より低い（"+pct(pAR)+"→"+pct(aAR)+"）。今の応募率で計画の応募"+A+"件を取るには、スカウトを"+S.toLocaleString()+"通→約"+need.toLocaleString()+"通（+"+(need-S).toLocaleString()+"通）に増やすか、文面を見直す"+(note?"（"+note.note+"）":""));}
+        else if(S&&aAR==null)acts.push("この期間のスカウト実績がまだない。計画の"+S.toLocaleString()+"通を送り始める");
+        if(pIR&&aIR!=null&&aIR<pIR*0.9)acts.push(/紹介/.test(m)?"面接率が計画より低い（"+pct(pIR)+"→"+pct(aIR)+"）。エージェントと求める経験をすり合わせ、書類が通りやすい人の紹介を頼む":"面接率が計画より低い（"+pct(pIR)+"→"+pct(aIR)+"）。応募から5日以内に日程を決める（日程調整中の人に早めに連絡）・書類通過の基準を見直す");
+        rows.push({m,S,A,I,pAR,aAR,pIR,aIR,eA,eI,n,acts});});
+      if(!rows.length)return;any=true;
+      const sA=rows.reduce((a,x)=>a+x.A,0),sI=rows.reduce((a,x)=>a+x.I,0),eA=rows.reduce((a,x)=>a+x.eA,0),eI=rows.reduce((a,x)=>a+x.eI,0);
+      const gp=(e,p)=>p?Math.round((e/p-1)*100):0;
+      const sum=el("div",{class:"gap-sum"},el("div",{},el("span",{class:"l"},"応募"),el("b",{},"計画 "+Math.round(sA)+" → 今の率なら 約"+Math.round(eA)),el("span",{class:gp(eA,sA)<0?"down":"up"},(gp(eA,sA)>0?"+":"")+gp(eA,sA)+"%")),
+        el("div",{},el("span",{class:"l"},"面談"),el("b",{},"計画 "+(Math.round(sI*10)/10)+" → 今の率なら 約"+Math.round(eI)),el("span",{class:gp(eI,sI)<0?"down":"up"},(gp(eI,sI)>0?"+":"")+gp(eI,sI)+"%")));
+      const tb=el("table",{class:"stbl2"},el("thead",{},el("tr",{class:"grp"},el("th",{}),el("th",{colspan:"3",class:"gs"},"応募率（応募÷スカウト）"),el("th",{colspan:"3",class:"gs"},"面接率（面談÷応募）"),el("th",{colspan:"2",class:"gs"},"今の率のままだと")),
+        el("tr",{},...["媒体","計画","実績","ズレ","計画","実績","ズレ","応募","面談"].map(h=>el("th",{},h)))));const b=el("tbody");
+      rows.forEach(x=>{const d=(a,p)=>a==null||p==null?el("td",{class:"muted"},"—"):el("td",{class:a<p*0.9?"down":a>p*1.1?"up":""},sg(a-p)+"pt（"+(p?sg((a/p-1)*100)+"%":"—")+"）");
+        b.append(el("tr",{},el("td",{},x.m),el("td",{},pct(x.pAR)),el("td",{},pct(x.aAR)),d(x.aAR,x.pAR),el("td",{},pct(x.pIR)),el("td",{},pct(x.aIR)),d(x.aIR,x.pIR),
+          el("td",{},Math.round(x.eA)+" / "+x.A),el("td",{},(Math.round(x.eI*10)/10)+" / "+x.I)));});tb.append(b);
+      const acts=rows.filter(x=>x.acts.length).sort((a,b)=>(b.I-b.eI)-(a.I-a.eI));
+      sec.append(el("div",{class:"st-block"},jobs.length>1?el("h3",{},j):null,sum,tb,
+        el("h4",{class:"gap-h"},"ズレを埋めるために"),acts.length?el("ul",{class:"gap-acts"},...acts.map(x=>el("li",{},el("b",{},x.m+"（面談 計画"+x.I+"→約"+(Math.round(x.eI*10)/10)+"）："),x.acts.join("／")))):el("div",{class:"muted"},"どの媒体も計画の率に届いています")));});
+    if(!any)return null;
+    sec.append(el("div",{class:"muted small"},"実績の応募率＝この期間の月別スカウト表（実績送付・応募）、面接率＝この期間に応募した人のうち1次面接を実施または予定している人の割合。直近の応募はまだ面接前の人がいるので、面接率は低めに出ます。「今の率のままだと」＝計画のスカウト数に実績の率をかけた数（人材紹介など送付のない媒体は計画の応募数のまま）。"));
+    return sec;
   }
   function scoutResultSection(){
     const keys=histKeys();const M={};// M[ym][media]=[送付,応募]
@@ -1194,7 +1300,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const H=histRows().filter(x=>x.d>=R.from&&x.d<=R.to);const has=(x,b)=>!!(x.f&b);const cnt=b=>H.filter(x=>has(x,b)).length;
     const C={応募:H.length,書類NG:cnt(1),書類通過:cnt(256),調整中:cnt(1024),予定:cnt(512),実施:cnt(2),二次:cnt(64),内定:cnt(32),辞退:cnt(128),書類待ち:H.filter(x=>!has(x,1)&&!has(x,256)&&!has(x,128)).length};
     const t=state.statsTab;
-    if(t==="まとめ"){box.append(nowSection(),resultFlow(C),mediaBrief(H),planSection(),scoutResultSection());const two=el("div",{class:"two"});two.append(routeSection(H));const js=jobSection(H);two.append(js||trendSection(H,R));box.append(two);}
+    if(t==="まとめ"){box.append(...[nowSection(),resultFlow(C),expSection(H),mediaBrief(H),planSection(),planGapSection(H,R),scoutResultSection()].filter(Boolean));box.append(trendSection(H,R));const two=el("div",{class:"two"});two.append(routeSection(H));const js=jobSection(H);if(js)two.append(js);box.append(two);}
     else if(t==="媒体別")box.append(mediaTable(H,R));
     else if(t==="推移"){box.append(trendSection(H,R));const js=jobSection(H);if(js)box.append(js);}
     else if(t==="スカウト")box.append(scoutResultSection(),scoutPlanSection());
