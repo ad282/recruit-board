@@ -330,7 +330,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203181311";
+  const BUILD="20261203182934";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -429,6 +429,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     state.all=by("applicants");state.reqs=by("requests");state.ivs=by("interviews");
     const st={};by("stats").forEach(s=>st[s.id]=s);state.stats=st;
     const hs={};by("hist").forEach(x=>hs[x.id]=x);state.hist=hs;const sp={};by("scoutplan").forEach(x=>sp[x.id]=x);state.scoutplan=sp;
+    state.sheetCols=(docs["meta/sheetcols"]&&docs["meta/sheetcols"].rows)||{};
     const ae={};by("aieval").forEach(x=>ae[x.id]=x);state.aiEval=ae;
     const fd={};by("files").forEach(x=>fd[x.id]=Array.isArray(x.files)?x.files:[]);state.fileDocs=fd;
     state.jobs=docs["meta/jobs"]||null;state.settings=docs["meta/settings"]||null;state.scouts=docs["meta/scouts"]||null;
@@ -1170,13 +1171,25 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     RES.forEach(([k,fn],i)=>{const n=pool.filter(fn).length;if(i&&!n)return;sum.append(el("span",{},el("span",{class:"muted"},k+" "),el("b",{},String(n)),i&&total&&k!=="応募"?el("span",{class:"muted"},"（"+Math.round(n*100/total)+"%）"):null));});
     const sumCard=el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},(selM==="すべて"?"全媒体":selM)+"の結果"),el("span",{class:"muted"},"進行中・終了をまとめた全員。％は応募に対する割合。面接実施は1次以上を実施した人")),sum);
     const rows=state.apps.filter(groups[state.stFilter]).filter(byMed).filter(byJob).filter(matchQ).sort((x,y)=>String(y.appliedAt||"").localeCompare(String(x.appliedAt||"")));
-    const F=(a,k)=>(a.fields||{})[k]||"";
+    // シートの最新の選考日・点数（meta/sheetcols）を優先。なければ取り込み時の控え
+    const F=(a,k)=>{const sc=state.sheetCols&&state.sheetCols[a.id];if(sc&&sc[k])return sc[k];return (a.fields||{})[k]||"";};
+    const fmtScore=v=>{v=String(v||"").trim();const m=v.match(/(\d+(?:\.\d+)?)/);const who=v.replace(/[\d.()（）\s]/g,"");return m&&who&&!/バック|キャンセル|辞退|欠席|実施/.test(v)?who+"("+m[1]+")":v;};
     // n次選考日：シートに入っていなければ、ボードの確定日時（interviewAt）を出す（2026-12-03 指示）
-    const ivDate=(a,r)=>{const v=F(a,r+"選考日");if(v)return v;if(a.interviewAt&&roundOf(a)===r&&["日程確定","実施済み","選考中","内定","見送り","辞退","欠席"].includes(a.status))return when(a.interviewAt);return "";};
+    // 選考日：ボードの確定日時（時刻つき）→面接記録の日付→シートの日付の順。どれも「12/7(月) 13:00」の形にそろえる（2026-12-03 指摘）
+    const toIso=(v,a)=>{v=String(v||"").trim();let m=v.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);if(m)return m[1]+"-"+z(+m[2])+"-"+z(+m[3]);
+      m=v.match(/^(\d{1,2})\/(\d{1,2})$/);if(!m)return null;const ap=String(a.appliedAt||"");let y=+(ap.slice(0,4))||new Date().getFullYear();if(ap&&+m[1]<+ap.slice(5,7))y++;return y+"-"+z(+m[1])+"-"+z(+m[2]);};
+    const ivRound=(a,r)=>{const v=ivFor(a);return v&&Array.isArray(v.rounds)?v.rounds.find(x=>x&&x.round===r):null;};
+    const ivDate=(a,r)=>{
+      if(a.interviewAt&&roundOf(a)===r&&["日程確定","実施済み","選考中","内定","見送り","辞退","欠席"].includes(a.status))return when(a.interviewAt);
+      const sv=F(a,r+"選考日");const iso=toIso(sv,a);const rd=ivRound(a,r);
+      if(iso&&a.interviewAt&&String(a.interviewAt).slice(0,10)===iso)return when(a.interviewAt);
+      if(iso)return when(iso);if(rd&&rd.date)return when(rd.date);return sv;};
+    // 評価：シートの「n次選考」→なければ面接記録の点数（面接者(点数)）
+    const ivScore=(a,r)=>{const v=F(a,r+"選考");if(v)return fmtScore(v);const rd=ivRound(a,r);if(rd&&rd.score!=null&&rd.score!=="")return (rd.interviewer||"")+"("+rd.score+")";return "";};
     const tb=el("table",{},el("thead",{},el("tr",{},...["応募日","名前","媒体・経路","状態","進捗（シート）","面接実施","年齢","前職","1次選考日","1次選考","2次選考日","2次選考","備考"].map(h=>el("th",{},h)))));const b=el("tbody");
     rows.forEach(a=>b.append(el("tr",{},el("td",{class:"num"},md(a.appliedAt)),el("td",{},el("button",{class:"linkname",onclick:()=>openDetail(a)},a.name),docIcons(a)),el("td",{},(a.media||"")+(a.route?"・"+a.route:"")),
       el("td",{},el("span",{class:"st "+(STATUS_COLOR[a.status]||"grey")},pillText(a))),el("td",{},a.sheetStatus||""),el("td",{},ivDone(a)),el("td",{class:"num"},a.age||""),el("td",{},a.company||""),
-      el("td",{class:"num"},ivDate(a,"1次")),el("td",{},F(a,"1次選考")),el("td",{class:"num"},ivDate(a,"2次")),el("td",{},F(a,"2次選考")),el("td",{style:"max-width:220px;white-space:normal"},F(a,"備考")))));
+      el("td",{class:"num"},ivDate(a,"1次")),el("td",{},ivScore(a,"1次")),el("td",{class:"num"},ivDate(a,"2次")),el("td",{},ivScore(a,"2次")),el("td",{style:"max-width:220px;white-space:normal"},F(a,"備考")))));
     if(!rows.length)b.append(el("tr",{},el("td",{colspan:"13",class:"muted"},state.loaded?"該当する応募者はいません":"読み込み中…")));tb.append(b);
     return el("div",{class:"col"},title("応募者一覧",rows.length+"人"),el("div",{style:"display:flex;flex-wrap:wrap;gap:12px"},f,jobChips(state.apps)),mf,sumCard,el("section",{class:"card"},el("div",{class:"tbl"},tb)));
   }
