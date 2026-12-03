@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203162201";
+  const BUILD="20261203173547";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -362,7 +362,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const KUDO_TIMEREX="https://timerex.net/s/kudo.exkey_fce9/989d2688";
   const timerex1=a=>{const st=state.settings||{};return senderOf(a)==="工藤"?(st.timerexUrlAid||KUDO_TIMEREX):(st.timerexUrl||"");};
   const ENDED=["見送り","辞退","欠席","内定"];
-  const state={rkMode:{},view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",media:"すべて",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
+  const state={rkMode:{},replying:null,view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",media:"すべて",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
   try{const v=localStorage.getItem(NS+"view");if(v&&VIEWS.some(x=>x.id===v))state.view=v;const j=localStorage.getItem(NS+"job");if(j)state.selJob=j;}catch(e){}
   const $=s=>document.querySelector(s);
   const z=n=>String(n).padStart(2,"0");
@@ -477,6 +477,16 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const place=online?"形式：オンライン（URLは日程確定後にお送りします）":"場所：弊社オフィス（ぜひ一度ご来社いただき、オフィスの雰囲気も見ていただければと思います）\n※詳しい場所は日程確定時にご案内します。ご来社が難しい場合はオンラインでも対応いたしますので、お気軽にお知らせください。";
     return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接にお進みいただきたく、ご連絡いたしました。\n\n"+place+"\n所要時間：60分程度\n面接担当："+(nr.interviewer||senderOf(a))+"\n\nお手数ですが、ご都合のよい日時の候補を3つほどお知らせいただけますでしょうか。\n（例：「12月8日 14時以降」「12月9日 午前中」など）\nいただいた候補から調整のうえ、確定のご連絡をいたします。"+tail;
   }
+  // 候補者からの返信への返事（2026-12-03 指示：返信が来たらシステムで返信内容を考える）。自動処理が内容に合わせた reply.draft を作る。なければ状態から作る
+  function composeReply(a){
+    const name=(a.name||"").trim(),me=senderOf(a);
+    const head=name+"様\n\nお世話になっております。\n株式会社ExKeyの"+me+"です。\n\n";
+    const tail="\nどうぞよろしくお願いいたします。\n\n株式会社ExKey\n"+me;
+    if(a.status==="日程確定"&&a.interviewAt){const r=roundOf(a),on=/オンライン/.test(a.interviewMode||"");
+      const how=on?(r==="1次"?"形式：オンライン（参加URLはTimeRexからの確定メールに記載しています）":"形式：オンライン（URLは前日までにお送りします）"):"場所：弊社オフィス（〒107-0062 東京都港区南青山3-1-3 スプライン青山東急ビル5F）";
+      return head+"ご連絡いただき、ありがとうございます。\n"+r+"面接は、下記の日時でお待ちしております。\n\n日時："+when(a.interviewAt)+"〜\n"+how+"\n\n当日お会いできることを楽しみにしております。"+tail;}
+    return head+"ご連絡いただき、ありがとうございます。\n内容を確認のうえ、改めてご連絡いたします。\n"+tail;
+  }
   function startCompose(a,nr){state.nexting=null;state.composing={id:a.id,nr,text:composeText(a,nr)};render();}
   function composeForm(a){
     const cp=state.composing,nr=cp.nr,way=sendWay(a);const now=new Date().toISOString();
@@ -545,7 +555,14 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{state.nexting=a.id;render();}},"次の面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"内定",decidedAt:now})},"内定"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"),el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"));}
     }
     else if(ENDED.includes(a.status)){acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",decidedAt:null})},"元に戻す"));}
-    if(a.reply&&!a.reply.handled){acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>newRequest({type:"応募者への返信",media:a.media,target:a.name,applicantId:a.id,detail:"「"+(a.reply.text||"").slice(0,80)+"」への返信"})},"返信を依頼"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{reply:Object.assign({},a.reply,{handled:true,handledAt:now})})},"対応済みにする"));}
+    if(a.replySend&&a.replySend.text){c.append(el("div",{class:"note"},"返信を承認済み（"+when(a.replySend.approvedAt)+"）。数分以内に"+(a.media||"")+"で送信します。"));}
+    else if(a.reply&&!a.reply.handled){
+      if(state.replying===a.id){const ta=el("textarea",{rows:"12",style:"width:100%;font-size:13px;margin:6px 0"});ta.value=a.reply.draft||composeReply(a);
+        c.append(el("div",{class:"note"},"返信の文面（"+(a.reply.draft?"自動処理が内容に合わせて作成":"ボードで作成")+"。直してから送れます）："+(a.media||"")),ta);
+        if(sendWay(a)==="auto")acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{if(!ta.value.trim()){alert("文面が空です");return;}state.replying=null;setApp(a,{replySend:{text:ta.value,approvedAt:now,by:(state.me&&state.me.name)||""},note:"返信を承認しました。数分以内に"+a.media+"で送信します。"});}},"この返信を送る"));
+        else acts.append(el("button",{class:"btn",onclick:e=>{navigator.clipboard.writeText(ta.value).then(()=>{e.target.textContent="コピーしました";});}},"文面をコピー"),el("button",{class:"btn pri",disabled:dis,onclick:()=>{state.replying=null;setApp(a,{reply:Object.assign({},a.reply,{handled:true,handledAt:now}),lastContactAt:now,lastContactBy:"こちらから送信",note:"返信を手動で送信（"+a.media+"）"});}},"手動で送った"));
+        acts.append(el("button",{class:"btn",onclick:()=>{state.replying=null;render();}},"やめる"));}
+      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{state.replying=a.id;render();}},"返信文を見て送る"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{reply:Object.assign({},a.reply,{handled:true,handledAt:now})})},"対応済みにする"));}
     if(acts.childNodes.length)c.append(acts);return c;
   }
   async function newRequest(r){
@@ -1211,7 +1228,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     $("#login").hidden=true;$("#app").hidden=false;banner("読み込んでいます…");
     try{ingest(await api("load"));banner("");render();}
     catch(e){if(token){banner("読み込みに失敗しました："+e.message,true);}return;}
-    clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==="visible"&&!document.querySelector(".overlay")&&!state.nexting)load(true);},90000);
+    clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==="visible"&&!document.querySelector(".overlay")&&!state.nexting&&!state.replying&&!state.composing)load(true);},90000);
   }
   if(token)start();else showLogin("");
 })();
