@@ -343,6 +343,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .ol-row{display:flex;flex-wrap:wrap;gap:10px 28px}.ol-row>div{display:flex;align-items:baseline;gap:4px;font-size:13px}
 .ol-row b{font-family:var(--f-num);font-size:22px}.ol-row span{font-size:12px;color:var(--ink-2);margin-left:6px}
 .ol-calc{font-size:13px;line-height:1.8}.ol-calc b{font-family:var(--f-num)}.ol-calc b.big{font-size:15px;color:var(--accent)}
+.plan-side{margin-top:10px}.plan-side h4{font-size:12px;color:var(--muted,#667);margin:0 0 4px;font-weight:600}
 
 </style>
 </head>
@@ -370,7 +371,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203204745";
+  const BUILD="20261203205827";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1129,8 +1130,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const jobs=(!state.selJob||state.selJob==="すべての職種")?activeJobs():[state.selJob];const sec=el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"これからの見込み計画"),el("span",{class:"muted"},"応募者管理シートの「計画」表（いちばん新しいもの）")));let any=false;
     jobs.forEach(j=>{const s=state.stats&&state.stats[JOBKEY[j]];if(!s)return;const ts=(s.tables||[]).filter(t=>/^計画/.test(cv(t.title))&&t.rows&&t.rows.length>1);const t=ts[ts.length-1];if(!t)return;
       const rows=t.rows.map(r=>r.slice(0,14));const ct=cleanTable(rows);if(!ct)return;any=true;
-      const notes=t.rows.slice(1).map(r=>[cv(r[0]),r.slice(14).map(cv).filter(Boolean).join(" ")]).filter(([a,n])=>a&&n);
-      sec.append(el("div",{class:"st-block"},el("h3",{},(jobs.length>1?j+"　":"")+cv(t.title).replace(/\s+/g," ")),ct,notes.length?el("ul",{class:"plan-notes"},...notes.map(([a,n])=>el("li",{},el("b",{},a+"："),n))):null));});
+      // 右側（O列以降）は媒体とは別のメモ欄（エージェントの状況など）なので、媒体名を付けずに別の表で出す
+      let side=t.rows.map(r=>r.slice(14)).filter(r=>r.some(x=>cv(x)));const c0=Math.min(...side.map(r=>r.findIndex(x=>cv(x))).filter(i=>i>=0));if(isFinite(c0))side=side.map(r=>r.slice(c0));const sct=side.length>1?cleanTable(side):null;
+      sec.append(el("div",{class:"st-block"},el("h3",{},(jobs.length>1?j+"　":"")+cv(t.title).replace(/\s+/g," ")),ct,sct?el("div",{class:"plan-side"},el("h4",{},"表の右側のメモ"),sct):null));});
     if(!any)sec.append(el("div",{class:"muted"},"シートに「計画」の表がありません"));return sec;
   }
   function scoutResultSection(){
