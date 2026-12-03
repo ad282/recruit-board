@@ -366,6 +366,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .wk-tbl{margin-top:6px}.wk-tbl td.zero{color:#c3c8d2}.wk-tbl th.curwk{color:#8a93a3}.wk-tbl tr.tot td{border-top:2px solid #e3e7ef;font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .tbl-scroll{overflow-x:auto}
+.gap-tbl td:first-child,.gap-tbl th:first-child{text-align:left}
 
 </style>
 </head>
@@ -393,7 +394,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203211116";
+  const BUILD="20261203211332";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1220,7 +1221,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
         const aAR=sends?apps/sends*100:null;
         const eA=S&&aAR!=null?S*aAR/100:A;const eI=aIR!=null?eA*aIR/100:I;
         const acts=[];const note=SCOUT_NOTES.find(z=>z.job===j&&z.media===m);
-        if(S&&pAR&&aAR!=null&&aAR<pAR*0.9){const need=Math.ceil(A/(aAR/100));acts.push("応募率が計画より低い（"+pct(pAR)+"→"+pct(aAR)+"）。今の応募率で計画の応募"+A+"件を取るには、スカウトを"+S.toLocaleString()+"通→約"+need.toLocaleString()+"通（+"+(need-S).toLocaleString()+"通）に増やすか、文面を見直す"+(note?"（"+note.note+"）":""));}
+        let nAR=null;if(note&&sp){let s2=0,a2=0;sp.months.forEach(mo=>{if(mo.ym<note.ym||mo.ym>y1)return;mo.rows.forEach(x=>{if(mName(x[0])===m){s2+=x[3]||0;a2+=x[4]||0;}});});if(s2)nAR=a2/s2*100;}
+        if(S&&pAR&&nAR!=null&&nAR>=pAR*0.9){acts.push("期間全体の応募率は"+pct(aAR)+"だが、"+(+note.ym.slice(5))+"月の文面変更後は"+pct(nAR)+"で計画（"+pct(pAR)+"）並み以上。今の文面のまま計画の"+S.toLocaleString()+"通を送り切る");}
+        else if(S&&pAR&&aAR!=null&&aAR<pAR*0.9){const need=Math.ceil(A/(aAR/100));acts.push("応募率が計画より低い（"+pct(pAR)+"→"+pct(aAR)+"）。今の応募率で計画の応募"+A+"件を取るには、スカウトを"+S.toLocaleString()+"通→約"+need.toLocaleString()+"通（+"+(need-S).toLocaleString()+"通）に増やすか、文面を見直す"+(note?"（"+note.note+"）":""));}
         else if(S&&aAR==null)acts.push("この期間のスカウト実績がまだない。計画の"+S.toLocaleString()+"通を送り始める");
         if(pIR&&aIR!=null&&aIR<pIR*0.9)acts.push(/紹介/.test(m)?"面接率が計画より低い（"+pct(pIR)+"→"+pct(aIR)+"）。エージェントと求める経験をすり合わせ、書類が通りやすい人の紹介を頼む":"面接率が計画より低い（"+pct(pIR)+"→"+pct(aIR)+"）。応募から5日以内に日程を決める（日程調整中の人に早めに連絡）・書類通過の基準を見直す");
         rows.push({m,S,A,I,pAR,aAR,pIR,aIR,eA,eI,n,acts});});
@@ -1229,7 +1232,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       const gp=(e,p)=>p?Math.round((e/p-1)*100):0;
       const sum=el("div",{class:"gap-sum"},el("div",{},el("span",{class:"l"},"応募"),el("b",{},"計画 "+Math.round(sA)+" → 今の率なら 約"+Math.round(eA)),el("span",{class:gp(eA,sA)<0?"down":"up"},(gp(eA,sA)>0?"+":"")+gp(eA,sA)+"%")),
         el("div",{},el("span",{class:"l"},"面談"),el("b",{},"計画 "+(Math.round(sI*10)/10)+" → 今の率なら 約"+Math.round(eI)),el("span",{class:gp(eI,sI)<0?"down":"up"},(gp(eI,sI)>0?"+":"")+gp(eI,sI)+"%")));
-      const tb=el("table",{class:"stbl2"},el("thead",{},el("tr",{class:"grp"},el("th",{}),el("th",{colspan:"3",class:"gs"},"応募率（応募÷スカウト）"),el("th",{colspan:"3",class:"gs"},"面接率（面談÷応募）"),el("th",{colspan:"2",class:"gs"},"今の率のままだと")),
+      const tb=el("table",{class:"stbl2 gap-tbl"},el("thead",{},el("tr",{class:"grp"},el("th",{}),el("th",{colspan:"3",class:"gs"},"応募率（応募÷スカウト）"),el("th",{colspan:"3",class:"gs"},"面接率（面談÷応募）"),el("th",{colspan:"2",class:"gs"},"今の率のままだと")),
         el("tr",{},...["媒体","計画","実績","ズレ","計画","実績","ズレ","応募","面談"].map(h=>el("th",{},h)))));const b=el("tbody");
       rows.forEach(x=>{const d=(a,p)=>a==null||p==null?el("td",{class:"muted"},"—"):el("td",{class:a<p*0.9?"down":a>p*1.1?"up":""},sg(a-p)+"pt（"+(p?sg((a/p-1)*100)+"%":"—")+"）");
         b.append(el("tr",{},el("td",{},x.m),el("td",{},pct(x.pAR)),el("td",{},pct(x.aAR)),d(x.aAR,x.pAR),el("td",{},pct(x.pIR)),el("td",{},pct(x.aIR)),d(x.aIR,x.pIR),
