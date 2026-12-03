@@ -338,6 +338,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .callouts .why{display:block;font-size:12px;color:var(--ink-2)}
 .plan-notes{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-2)}
 @media (max-width:860px){.now{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.outlook{background:var(--orange-soft);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.ol-h{font-weight:700;font-size:13.5px}
+.ol-row{display:flex;flex-wrap:wrap;gap:10px 28px}.ol-row>div{display:flex;align-items:baseline;gap:4px;font-size:13px}
+.ol-row b{font-family:var(--f-num);font-size:22px}.ol-row span{font-size:12px;color:var(--ink-2);margin-left:6px}
+.ol-calc{font-size:13px;line-height:1.8}.ol-calc b{font-family:var(--f-num)}.ol-calc b.big{font-size:15px;color:var(--accent)}
 
 </style>
 </head>
@@ -365,7 +370,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203204654";
+  const BUILD="20261203204745";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1038,7 +1043,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const N=histRows().filter(x=>x.d>=CUR_FROM);const c=b=>N.filter(x=>x.f&b).length;
     const items=[["書類選考中",N.filter(x=>!(x.f&1)&&!(x.f&256)&&!(x.f&128)).length,"書類を見て判断する人"],["1次面接 日程調整中",c(1024),"日程を決めている人"],["1次面接 予定",c(512),"日程が決まり、まだ面接前"],["2次以降 日程調整中",c(2048),""],["2次以降 予定",c(4096),"日程が決まり、まだ面接前"]];
     const g=el("div",{class:"now"});items.forEach(([l,n,s])=>g.append(el("div",{class:n?"":"zero"},el("b",{},n),el("span",{class:"l"},l),s?el("span",{class:"s"},s):null)));
-    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"いま動いている人"),el("span",{class:"muted"},"期間に関係なく、"+md(CUR_FROM)+"以降に応募した人の今の状態")),g,nowByMedia());
+    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"いま動いている人"),el("span",{class:"muted"},"期間に関係なく、"+md(CUR_FROM)+"以降に応募した人の今の状態")),g,schedOutlook(),nowByMedia());
   }
   function resultFlow(C){
     const S=[["応募",C.応募,""],["書類通過",C.書類通過,"面接の日程調整以降へ"],["1次面接 実施",C.実施,""],["2次以降へ",C.二次,""],["内定",C.内定,""]];
@@ -1153,6 +1158,25 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       sec.append(ul);}
     if(yms[yms.length-1]===cur)sec.append(el("div",{class:"muted"},"今月はまだ途中です。返信はスカウトを送ってから数日〜1週間ほどで来るので、月の前半は返信率が低めに出ます。"));
     return sec;
+  }
+  // 日程調整中の内訳（応募からの日数）と、面接を設定できそうな人数の目安
+  function schedOutlook(){
+    const td=today();const days=d=>Math.round((new Date(td)-new Date(d))/864e5);
+    const N=histRows().filter(x=>x.d>=CUR_FROM);const adj=N.filter(x=>x.f&1024);const fresh=adj.filter(x=>days(x.d)<=5).length,old=adj.length-fresh;
+    const plan=N.filter(x=>x.f&512).length;
+    // 過去の実績：応募から30日以上たった人のうち、書類通過した人が1次面接まで進んだ割合
+    const past=histRows().filter(x=>days(x.d)>=30&&(x.f&256));const done=past.filter(x=>x.f&2).length;const p=past.length?done/past.length:0;
+    const est=fresh*p+old*p*0.5;const r1=v=>Math.round(v*10)/10;
+    const box=el("div",{class:"outlook"},
+      el("div",{class:"ol-h"},"1次面接の日程調整中 "+adj.length+"人の内訳"),
+      el("div",{class:"ol-row"},el("div",{},el("b",{},fresh),"人",el("span",{},"応募から5日以内")),el("div",{},el("b",{},old),"人",el("span",{},"応募から6日以上（返事が止まっている可能性）"))),
+      el("div",{class:"ol-calc"},
+        "過去の実績では、書類を通過した人のうち 1次面接まで進んだのは ",el("b",{},pct(done,past.length)),"（"+past.length+"人中"+done+"人。応募から30日以上たった人で計算）。",el("br"),
+        "これを当てはめると、日程調整中から面接を設定できそうなのは ",el("b",{class:"big"},"約"+r1(est)+"人"),
+        "（5日以内 "+fresh+"人×"+pct(done,past.length)+" ＋ 6日以上 "+old+"人×その半分）。",el("br"),
+        "日程が決まっている "+plan+"人と合わせて、これから1次面接を ",el("b",{class:"big"},"約"+r1(plan+est)+"人"),"実施できる見込みです。"),
+      el("div",{class:"muted"},"※日数は応募日から数えています（日程調整を始めた日はシートにないため）。6日以上の人を半分で見ているのは仮の目安です。"));
+    return box;
   }
   function vStats(){
     const TABS=["まとめ","媒体別","推移","スカウト","シートの表"];if(!TABS.includes(state.statsTab))state.statsTab="まとめ";
