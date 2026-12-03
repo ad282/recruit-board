@@ -330,7 +330,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203182934";
+  const BUILD="20261203202341";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -883,11 +883,14 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   // ---------------------------------------------------------------- 媒体実績（全期間の応募履歴から。期間を自由に選べる）
   const CUR_FROM="2026-10-01"; // 今動いている採用期間の開始（シートの「実績進捗(10/1~)」）
   function histKeys(){const j=state.selJob;if(j&&j!=="すべての職種")return [JOBKEY[j]];return activeJobs().map(x=>JOBKEY[x]);}
-  function histRows(){const out=[];histKeys().forEach(k=>{const h=state.hist&&state.hist[k];if(!h)return;h.rows.forEach(r=>{const d=String(r[0]);out.push({d:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),media:h.media[r[1]],route:h.route[r[2]]||"",f:r[3]});});});return out;}
+  function histRows(){const out=[];histKeys().forEach(k=>{const h=state.hist&&state.hist[k];if(!h)return;h.rows.forEach(r=>{const d=String(r[0]);out.push({d:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),media:h.media[r[1]],route:h.route[r[2]]||"",f:r[3],job:h.job});});});return out;}
   function histMin(){const r=histRows();return r.length?r.reduce((m,x)=>x.d<m?x.d:m,"9999"):CUR_FROM;}
   const normRoute=r=>{r=String(r||"").replace(/株式会社|\s/g,"");if(/geekly|ギークリー/i.test(r))return "ギークリー";if(/パーソル/.test(r))return "パーソルキャリア";if(/ワークポート/.test(r))return "ワークポート";if(/heartfull/i.test(r))return "Heart Full";if(/インディード|リクルート/.test(r))return r.includes("インディード")?"インディードリクルートパートナーズ":"リクルート";return r||"（不明）";};
   const openSub={};
   function scoutByMedia(from,to){const fm=from.slice(0,7),tm=to.slice(0,7),out={};histKeys().forEach(k=>{const sp=state.scoutplan&&state.scoutplan[k];if(!sp)return;sp.months.forEach(m=>{if(m.ym<fm||m.ym>tm)return;m.rows.forEach(r=>{if(r[3]!=null)out[r[0]]=(out[r[0]]||0)+r[3];});});});return out;}
+  const MEDIA_ORDER=["Green","AMBI","ミドルの転職","ビズリーチ","Indeed","人材紹介","YOUTRUST","doda"];
+  const mediaRank=m=>{const i=MEDIA_ORDER.indexOf(m);return i<0?99:i;};
+  const byMedia=(a,b)=>mediaRank(a[0])-mediaRank(b[0])||b[1].n-a[1].n;
   const mediaRanges={};
   function mediaSection(id,ttl,defFrom){
     const td=today();const minD=histMin();
@@ -908,7 +911,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const tb=el("table",{class:"stbl2"},el("thead",{},el("tr",{},...cols.map((h,i)=>el("th",{},h,i===3?el("span",{},"応募÷送付"):i===7?el("span",{},"面談÷応募"):null)))));const b=el("tbody");
     const line=(name,o,scout,cls)=>el("tr",{class:cls||null},el("th",{},name),el("td",{class:"num"},scout?scout.toLocaleString():"–"),el("td",{class:"num"},o.n),el("td",{class:"num pct"},scout?P(o.n,scout):"–"),el("td",{class:"num"},o.ng),el("td",{class:"num"},o.n-o.ng),el("td",{class:"num"},o.iv),el("td",{class:"num pct"},P(o.iv,o.n)),el("td",{class:"num"},o.ex),el("td",{class:"num"},o.cm),el("td",{class:"num"},o.cd),el("td",{class:"num"},o.of),el("td",{class:"num"},o.dc));
     const T={n:0,ng:0,iv:0,ex:0,cm:0,cd:0,of:0,dc:0};let TS=0;
-    Object.entries(g).sort((a,b)=>b[1].n-a[1].n).forEach(([m,o])=>{const scv=Object.keys(sc).filter(k=>norm(k)===m).reduce((a,k)=>a+sc[k],0);TS+=scv;Object.keys(T).forEach(k=>T[k]+=o[k]);
+    Object.entries(g).sort(byMedia).forEach(([m,o])=>{const scv=Object.keys(sc).filter(k=>norm(k)===m).reduce((a,k)=>a+sc[k],0);TS+=scv;Object.keys(T).forEach(k=>T[k]+=o[k]);
       const hasSub=Object.keys(o.sub).length>0;const key=id+m;
       const tr=line(hasSub?(openSub[key]?"▾ ":"▸ ")+m:m,o,scv,hasSub?"hassub":null);if(hasSub){tr.style.cursor="pointer";tr.title="クリックで紹介会社ごとに表示";tr.onclick=()=>{openSub[key]=!openSub[key];render();};}
       b.append(tr);if(hasSub&&openSub[key])Object.entries(o.sub).sort((a,b)=>b[1].n-a[1].n).forEach(([r,so])=>b.append(line("└ "+r,so,0,"subrow")));});
@@ -954,7 +957,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const o=months[spMonth];const P=(a,b)=>b?(Math.round(a/b*1000)/10)+"%":"–";
     const tb=el("table",{class:"stbl2"},el("thead",{},el("tr",{},...["媒体","計画 送付","実績 送付","送付の進み","計画 返信想定","実績 応募","返信率（実績）","計画 面接"].map(h=>el("th",{},h)))));const b=el("tbody");
     const T=[0,0,0,0,0];
-    Object.entries(o).forEach(([m,x])=>{if(!x.slice(0,5).some(v=>v))return;x.slice(0,5).forEach((v,i)=>T[i]+=v);
+    Object.entries(o).sort((a,b)=>mediaRank(a[0]==="BIZREACH"?"ビズリーチ":a[0])-mediaRank(b[0]==="BIZREACH"?"ビズリーチ":b[0])).forEach(([m,x])=>{if(!x.slice(0,5).some(v=>v))return;x.slice(0,5).forEach((v,i)=>T[i]+=v);
       const r=x[0]?Math.round(x[2]/x[0]*100):null;
       b.append(el("tr",{},el("th",{},m),el("td",{class:"num"},x[0]?x[0].toLocaleString():"–"),el("td",{class:"num"},x[2]?x[2].toLocaleString():"–"),
         el("td",{},r==null?"":el("div",{class:"mini"},el("div",{class:"pg-t"},el("div",{class:"pg-b"+(r>=100?" ok":""),style:"width:"+Math.min(100,r)+"%"})),el("span",{},r+"%"))),
@@ -970,42 +973,47 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const fi=el("input",{type:"date",value:R.from,"aria-label":"開始日",onchange:e=>{state.range={k:"",from:e.target.value,to:R.to};render();}});
     const ti=el("input",{type:"date",value:R.to,"aria-label":"終了日",onchange:e=>{state.range={k:"",from:R.from,to:e.target.value};render();}});
     bar.append(el("span",{class:"rg"},fi,"〜",ti));box.append(bar);
-    const rows=state.apps.filter(byJob).filter(a=>a.appliedAt&&a.appliedAt>=R.from&&a.appliedAt<=R.to);
-    const st=rows.map(stageOf);const cnt=STAGES.map((_,i)=>st.filter(x=>x>=i).length);
-    const ended={見送り:rows.filter(a=>a.status==="見送り").length,辞退:rows.filter(a=>a.status==="辞退").length,欠席:rows.filter(a=>a.status==="欠席").length,選考中:rows.filter(a=>!ENDED.includes(a.status)).length};
+    // 2026-12-03：シートの実績と合わせるため、応募者管理シートの全行（hist）から数える（ボードの状態は古いことがあるため使わない）
+    const H=histRows().filter(x=>x.d>=R.from&&x.d<=R.to&&(state.job==="すべて"||!state.job||x.job===state.job));
+    const has=(x,b)=>!!(x.f&b);
+    const C={応募:H.length,書類NG:H.filter(x=>has(x,1)).length,書類通過:H.filter(x=>has(x,256)).length,調整中:H.filter(x=>has(x,1024)).length,予定:H.filter(x=>has(x,512)).length,実施:H.filter(x=>has(x,2)).length,
+      二次調整:H.filter(x=>has(x,2048)).length,二次予定:H.filter(x=>has(x,4096)).length,二次:H.filter(x=>has(x,64)).length,内定:H.filter(x=>has(x,32)).length,辞退:H.filter(x=>has(x,128)).length,書類待ち:H.filter(x=>!has(x,1)&&!has(x,256)&&!has(x,128)).length};
     const kp=el("div",{class:"kpis"});
-    [["応募",cnt[0],"blue","user"],["1次面接 実施",cnt[2],"green","mic"],["内定",cnt[4],"green","check"],["選考中",ended.選考中,"orange","task"]].forEach(([l,n,c,i])=>kp.append(el("div",{class:"kpi"},el("div",{class:"ic "+c,html:svg(i)}),el("div",{},el("div",{class:"n"},n),el("div",{class:"l"},l)))));
+    [["応募",C.応募,"blue","user"],["1次面接 日程調整中",C.調整中,"orange","cal"],["1次面接 予定（日程確定）",C.予定,"orange","cal"],["1次面接 実施",C.実施,"green","mic"],["2次以降へ",C.二次,"green","check"],["内定",C.内定,"green","check"]].forEach(([l,n,c,i])=>kp.append(el("div",{class:"kpi"},el("div",{class:"ic "+c,html:svg(i)}),el("div",{},el("div",{class:"n"},n),el("div",{class:"l"},l)))));
     box.append(kp);
-    // ファネル
+    const FUN=[["応募",C.応募],["書類通過",C.書類通過],["1次面接 実施",C.実施],["2次以降へ",C.二次],["内定",C.内定]];
     const fn=el("div",{class:"funnel"});
-    STAGES.forEach((l,i)=>fn.append(el("div",{class:"fn-row"},el("span",{class:"fn-l"},l),el("div",{class:"fn-t"},el("div",{class:"fn-b",style:"width:"+(cnt[0]?Math.max(3,cnt[i]/cnt[0]*100):0)+"%"},el("b",{},cnt[i]))),el("span",{class:"fn-r"},i?"前の段階から "+pct(cnt[i],cnt[i-1]):""))));
+    FUN.forEach(([l,n],i)=>fn.append(el("div",{class:"fn-row"},el("span",{class:"fn-l"},l),el("div",{class:"fn-t"},el("div",{class:"fn-b",style:"width:"+(C.応募?Math.max(3,n/C.応募*100):0)+"%"},el("b",{},n))),el("span",{class:"fn-r"},i?"前の段階から "+pct(n,FUN[i-1][1]):""))));
     const two=el("div",{class:"two"});
-    two.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"選考の流れ"),el("span",{class:"muted"},"応募→内定 "+pct(cnt[4],cnt[0]))),fn,
-      el("div",{class:"muted"},"終了した人：見送り "+ended.見送り+"・辞退 "+ended.辞退+"・欠席 "+ended.欠席+"。書類通過＝1次面接の日程調整以降に進んだ人。")));
-    // 経路（スカウト／応募／紹介）
-    const route=a=>/紹介/.test(a.media||"")?"人材紹介":/スカウト/.test(a.route||"")?"スカウト":"応募・その他";
-    const rg={};rows.forEach((a,i)=>{const k=route(a);(rg[k]=rg[k]||{n:0,iv:0,of:0});rg[k].n++;if(st[i]>=2)rg[k].iv++;if(st[i]>=4)rg[k].of++;});
+    two.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"選考の流れ"),el("span",{class:"muted"},"応募→内定 "+pct(C.内定,C.応募))),fn,
+      el("div",{class:"note"},"いま動いている人：書類選考待ち "+C.書類待ち+"・1次面接の日程調整中 "+C.調整中+"・1次面接の予定（日程確定・未実施） "+C.予定+"・2次以降の日程調整中 "+C.二次調整+"・2次以降の予定 "+C.二次予定),
+      el("div",{class:"muted"},"終了：書類NG "+C.書類NG+"・辞退/欠席 "+C.辞退+"。応募者管理シートの進捗と1次選考の欄から数えています（「キャンセル」「リスケ」は面接に数えません）。")));
+    const route=x=>/紹介/.test(x.media||"")?"人材紹介":/スカウト/.test(x.route||"")?"スカウト":"応募・その他";
+    const rg={};H.forEach(x=>{const k=route(x);(rg[k]=rg[k]||{n:0,iv:0});rg[k].n++;if(has(x,2))rg[k].iv++;});
     const rmax=Math.max(1,...Object.values(rg).map(x=>x.n));const rb=el("div",{class:"hbars"});
     Object.entries(rg).sort((a,b)=>b[1].n-a[1].n).forEach(([k,v])=>rb.append(hbar(k,v.n,rmax,"面接 "+v.iv+"（"+pct(v.iv,v.n)+"）")));
     two.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"経路別")),Object.keys(rg).length?rb:el("div",{class:"muted"},"この期間の応募はありません")));
     box.append(two);
     // 媒体別
-    const mg={};rows.forEach((a,i)=>{const k=a.media||"不明";const o=mg[k]=mg[k]||[0,0,0,0,0];for(let j=0;j<=st[i];j++)o[j]++;});
-    const mt=el("table",{},el("thead",{},el("tr",{},el("th",{},"媒体"),...STAGES.map(x=>el("th",{},x)),el("th",{},"応募→面接"),el("th",{},"面接→内定"))));const mb=el("tbody");
-    const mmax=Math.max(1,...Object.values(mg).map(x=>x[0]));
-    Object.entries(mg).sort((a,b)=>b[1][0]-a[1][0]).forEach(([k,v])=>mb.append(el("tr",{},el("td",{},k),...v.map((n,i)=>el("td",{class:"num"},i===0?el("span",{class:"cellbar"},el("i",{style:"width:"+n/mmax*100+"%"}),String(n)):String(n))),el("td",{class:"num"},pct(v[2],v[0])),el("td",{class:"num"},pct(v[4],v[2])))));
-    if(!rows.length)mb.append(el("tr",{},el("td",{colspan:"8",class:"muted"},"この期間の応募はありません")));
-    mt.append(mb);box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体別")),el("div",{class:"tbl"},mt)));
+    const MC=["応募","書類NG","書類通過","1次 日程調整中","1次 予定","1次 実施","2次以降","内定","辞退・欠席"];
+    const nm=m=>m==="BIZREACH"?"ビズリーチ":m==="DODA"?"doda":m;
+    const mg={};H.forEach(x=>{const k=nm(x.media||"不明");const o=mg[k]=mg[k]||[0,0,0,0,0,0,0,0,0];o[0]++;[1,256,1024,512,2,64,32,128].forEach((b,j)=>{if(has(x,b))o[j+1]++;});});
+    const mt=el("table",{},el("thead",{},el("tr",{},el("th",{},"媒体"),...MC.map(x=>el("th",{},x)),el("th",{},"応募→面接"),el("th",{},"面接→内定"))));const mb=el("tbody");
+    const mmax=Math.max(1,...Object.values(mg).map(x=>x[0]));const MT=[0,0,0,0,0,0,0,0,0];
+    Object.entries(mg).sort((a,b)=>{const f=m=>mediaRank(m==="BIZREACH"?"ビズリーチ":m==="DODA"?"doda":m);return f(a[0])-f(b[0])||b[1][0]-a[1][0];}).forEach(([k,v])=>{v.forEach((n,i)=>MT[i]+=n);mb.append(el("tr",{},el("td",{},k),...v.map((n,i)=>el("td",{class:"num"},i===0?el("span",{class:"cellbar"},el("i",{style:"width:"+n/mmax*100+"%"}),String(n)):String(n))),el("td",{class:"num"},pct(v[5],v[0])),el("td",{class:"num"},pct(v[7],v[5]))));});
+    if(!H.length)mb.append(el("tr",{},el("td",{colspan:"12",class:"muted"},"この期間の応募はありません")));
+    else mb.append(el("tr",{class:"tot"},el("th",{},"TOTAL"),...MT.map(n=>el("td",{class:"num"},String(n))),el("td",{class:"num"},pct(MT[5],MT[0])),el("td",{class:"num"},pct(MT[7],MT[5]))));
+    mt.append(mb);box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体別"),el("span",{class:"muted"},"応募日で集計（シートの全行）")),el("div",{class:"tbl"},mt)));
     // 週ごとの推移
     const wk={};const wkey=s=>{const d=new Date(s+"T00:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d);};
-    rows.forEach((a,i)=>{const k=wkey(a.appliedAt);const o=wk[k]=wk[k]||{n:0,iv:0};o.n++;if(st[i]>=2)o.iv++;});
+    H.forEach(x=>{const k=wkey(x.d);const o=wk[k]=wk[k]||{n:0,iv:0};o.n++;if(has(x,2))o.iv++;});
     const ks=Object.keys(wk).sort();const wmax=Math.max(1,...ks.map(k=>wk[k].n));
     const ch=el("div",{class:"bars wk"});ks.forEach(k=>ch.append(el("div",{class:"bar"},el("span",{class:"v"},wk[k].n),el("div",{class:"stack",style:"height:"+Math.round(wk[k].n/wmax*100)+"%"},el("div",{class:"b2",style:"height:"+(wk[k].n?wk[k].iv/wk[k].n*100:0)+"%"})),el("span",{class:"k"},md(k)+"〜"))));
     if(!ks.length)ch.append(el("div",{class:"muted"},"この期間の応募はありません"));
-    box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"週ごとの応募数"),el("span",{class:"legend"},el("i",{class:"lg1"}),"応募 ",el("i",{class:"lg2"}),"うち1次面接まで進んだ人")),ch));
-    // 職種別（すべての職種のとき）
-    if(!state.selJob||state.selJob==="すべての職種"){const jg={};rows.forEach((a,i)=>{const k=a.job||"未設定";const o=jg[k]=jg[k]||{n:0,iv:0,of:0};o.n++;if(st[i]>=2)o.iv++;if(st[i]>=4)o.of++;});
-      const jm=Math.max(1,...Object.values(jg).map(x=>x.n));const jb=el("div",{class:"hbars"});Object.entries(jg).sort((a,b)=>b[1].n-a[1].n).forEach(([k,v])=>jb.append(hbar(k,v.n,jm,"面接 "+v.iv+"・内定 "+v.of)));
+    box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"週ごとの応募数"),el("span",{class:"legend"},el("i",{class:"lg1"}),"応募 ",el("i",{class:"lg2"}),"うち1次面接まで実施")),ch));
+    // 職種別
+    if(!state.selJob||state.selJob==="すべての職種"){const jg={};H.forEach(x=>{const k=x.job||"未設定";const o=jg[k]=jg[k]||{n:0,iv:0,sc:0,of:0};o.n++;if(has(x,2))o.iv++;if(has(x,512))o.sc++;if(has(x,32))o.of++;});
+      const jm=Math.max(1,...Object.values(jg).map(x=>x.n));const jb=el("div",{class:"hbars"});Object.entries(jg).sort((a,b)=>b[1].n-a[1].n).forEach(([k,v])=>jb.append(hbar(k,v.n,jm,"面接 "+v.iv+"・予定 "+v.sc+"・内定 "+v.of)));
       box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"職種別")),jb));}
     // 媒体実績（期間を選べる）とスカウト計画
     box.append(mediaSection("m1","媒体実績（今動いている期間）",CUR_FROM),mediaSection("m2","媒体実績（全期間）",""),scoutPlanSection());
