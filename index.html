@@ -298,6 +298,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .docs .doc{text-decoration:none;font-size:13px;line-height:1;padding:2px 4px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink-2)}
 .docs .doc:hover{border-color:var(--accent);color:var(--accent)}
 .docs.big .doc{font-size:12.5px;padding:4px 8px}
+.tag.ai{font-weight:700}
+.tag.ai.hi{background:#e6f4ea;color:#1e7b34;border-color:#b7dfc2}
+.tag.ai.mid{background:#fff6e0;color:#8a5a00;border-color:#f0d9a0}
+.tag.ai.lo{background:#fdecea;color:#a3261c;border-color:#f3c2bd}
+.note.ai{background:var(--card);border-left:3px solid var(--accent);font-size:12.5px;line-height:1.6}
 
 </style>
 </head>
@@ -325,7 +330,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203175845";
+  const BUILD="20261203181311";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -424,6 +429,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     state.all=by("applicants");state.reqs=by("requests");state.ivs=by("interviews");
     const st={};by("stats").forEach(s=>st[s.id]=s);state.stats=st;
     const hs={};by("hist").forEach(x=>hs[x.id]=x);state.hist=hs;const sp={};by("scoutplan").forEach(x=>sp[x.id]=x);state.scoutplan=sp;
+    const ae={};by("aieval").forEach(x=>ae[x.id]=x);state.aiEval=ae;
     const fd={};by("files").forEach(x=>fd[x.id]=Array.isArray(x.files)?x.files:[]);state.fileDocs=fd;
     state.jobs=docs["meta/jobs"]||null;state.settings=docs["meta/settings"]||null;state.scouts=docs["meta/scouts"]||null;
     state.loaded=true;state.loadedAt=d.at;if(state.selJob&&state.selJob!=="すべての職種"&&!activeJobs().includes(state.selJob))state.selJob=null;applyJob();
@@ -524,6 +530,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
           el("span",{class:"tag"},(a.media||"")+(a.route?"・"+a.route:"")),
           a.appliedAt?el("span",{class:"tag"+(late?" late":"")},"応募 "+md(a.appliedAt)+(d!=null?"（"+(d===0?"今日":d+"日前")+"）":"")):null,
           a.sheetRow?el("span",{class:"tag"},(a.tab||"").replace("⭐️","")+" "+a.sheetRow+"行目"):null,
+          aiTag(a),
           ivFor(a)?el("span",{class:"tag ok"},"面接記録あり"):null)),
       el("span",{class:"pill p-"+a.status},pillText(a)));
     const tk=taskKind(a);if(tk)c.append(el("div",{class:"task-label t-"+tk.k},tk.l));
@@ -532,6 +539,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(a.reply&&!a.reply.handled)c.append(el("div",{class:"note reply"},"返信あり（"+when(a.reply.at)+"）："+(a.reply.text||"")));
     if(a.note)c.append(el("div",{class:"note"+(["要確認","送信確認待ち"].includes(a.status)?" warn":"")},a.note));
     if(!opt.compact)c.append(el("div",{class:"sum"+(a.summary?"":" empty")},a.summary||"職歴の要約はまだありません（次回の自動処理で入ります）"));
+    if(!opt.compact){const ev=aiOf(a);if(ev)c.append(aiNote(ev));}
     const acts=el("div",{class:"acts"});const dis=!!state.busy[a.id];const now=new Date().toISOString();
     if(state.nexting===a.id){c.append(nextForm(a));return c;}
     if(state.composing&&state.composing.id===a.id){c.append(composeForm(a));return c;}
@@ -750,6 +758,12 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   // 履歴書・職務経歴書（Googleドライブの「採用ボード_応募書類」フォルダ。閲覧はボード利用者だけ）。docs の files/<応募者id> = {files:[…]}（または a.files）。files=[{kind:"履歴書"|"職務経歴書"|"履歴書・職務経歴書"|"推薦状"|"プロフィール", name, url}]
   function docIcons(a,big){const fs=((a&&state.fileDocs&&state.fileDocs[a.id])||(a&&a.files)||[]).filter(f=>f&&f.url);if(!fs.length)return null;
     const w=el("span",{class:"docs"+(big?" big":"")});fs.forEach(f=>w.append(el("a",{class:"doc",href:f.url,target:"_blank",rel:"noopener",title:(f.kind||"書類")+"："+(f.name||"")+"（Googleドライブで開く）"},"📄"+(big?" "+(f.kind||"書類"):""))));return w;}
+  // AI評価（書類選考のとき、職務経歴書・レジュメから当社に合うかを100点満点で。docs の aieval/<応募者id>）
+  const aiOf=a=>a&&state.aiEval&&state.aiEval[a.id]&&typeof state.aiEval[a.id].score==="number"?state.aiEval[a.id]:null;
+  function aiTag(a){const ev=aiOf(a);if(!ev)return null;const s=ev.score;return el("span",{class:"tag ai "+(s>=70?"hi":s>=50?"mid":"lo"),title:"AI評価（職務経歴書・レジュメから当社に合うか）"},"AI評価 "+s+"点");}
+  function aiNote(ev){const w=el("div",{class:"note ai"});w.append(el("b",{},"AI評価 "+ev.score+"点"+(ev.verdict?"（"+ev.verdict+"）":"")+"："));
+    if(ev.good&&ev.good.length)w.append(el("div",{},"◎ "+ev.good.join("／")));if(ev.concerns&&ev.concerns.length)w.append(el("div",{},"△ "+ev.concerns.join("／")));
+    if(ev.basis)w.append(el("div",{class:"muted"},"根拠："+ev.basis));return w;}
   function openDetail(a){state.detail=a.id;renderDetail();}
   function renderDetail(){
     document.querySelectorAll(".overlay").forEach(o=>o.remove());
@@ -762,7 +776,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov)close();}},
       el("div",{class:"drawer"+(iv?" wide":""),role:"dialog","aria-label":a.name+" の詳細"},
         el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"},el("h2",{style:"font-size:18px"},a.name),docIcons(a,true)),el("div",{style:"display:flex;gap:8px"},el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"),el("button",{class:"btn",onclick:close},"閉じる"))),
-        el("div",{class:"tags"},el("span",{class:"tag job"},a.job||""),el("span",{class:"tag"},(a.media||"")+(a.route?"・"+a.route:"")),el("span",{class:"pill p-"+a.status},pillText(a)),a.sheetRow?el("span",{class:"tag"},(a.tab||"").replace("⭐️","")+" "+a.sheetRow+"行目"):null),
+        el("div",{class:"tags"},el("span",{class:"tag job"},a.job||""),el("span",{class:"tag"},(a.media||"")+(a.route?"・"+a.route:"")),el("span",{class:"pill p-"+a.status},pillText(a)),a.sheetRow?el("span",{class:"tag"},(a.tab||"").replace("⭐️","")+" "+a.sheetRow+"行目"):null,aiTag(a)),aiOf(a)?aiNote(aiOf(a)):null,
         a.interviewAt?el("div",{class:"note"},roundOf(a)+"面接 "+when(a.interviewAt)):null,
         el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{},"面接記録"),el("button",{class:"btn pri",onclick:()=>openIvEdit(ivForOrNew(a),roundOf(a))},iv?"編集・点数をつける":"面接記録を作る・点数をつける")),iv?ivView(iv):el("div",{class:"muted"},"面接記録はまだありません。"),
         el("h2",{},"シートの内容（全列）"),kv,
