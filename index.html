@@ -321,7 +321,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203085503";
+  const BUILD="20261203162201";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -356,7 +356,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   ];
   const JOBKEY={"広告運用":"ad","AIディレクター":"aid","AIサポート":"aisupport","デザイナー":"designer","AI常駐":"airesident","MEO運用":"meo"};
   const ROUNDS=["1次","2次","3次","4次","5次"];
-  const INTERVIEWERS=["内田","折山"];
+  const INTERVIEWERS=["内田","折山","工藤"];
+  // 送り主：AIディレクターのポジションだけ工藤、ほかは内田（2026-12-03 指示）。1次のTimeRexも送り主のもの
+  const senderOf=a=>a&&a.job==="AIディレクター"?"工藤":"内田";
+  const KUDO_TIMEREX="https://timerex.net/s/kudo.exkey_fce9/989d2688";
+  const timerex1=a=>{const st=state.settings||{};return senderOf(a)==="工藤"?(st.timerexUrlAid||KUDO_TIMEREX):(st.timerexUrl||"");};
   const ENDED=["見送り","辞退","欠席","内定"];
   const state={rkMode:{},view:"home",all:[],apps:[],reqs:[],ivs:[],settings:null,scouts:null,stats:{},jobs:null,selJob:null,detail:null,q:"",job:"すべて",stFilter:"進行中",media:"すべて",me:null,confirming:null,nexting:null,composing:null,busy:{},loaded:false,users:null,ivOpen:null};
   try{const v=localStorage.getItem(NS+"view");if(v&&VIEWS.some(x=>x.id===v))state.view=v;const j=localStorage.getItem(NS+"job");if(j)state.selJob=j;}catch(e){}
@@ -465,19 +469,19 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function recruitMode(nr,id){const s=el("select",{},el("option",{value:"対面"},"来社（基本）"),el("option",{value:"オンライン"},"オンライン"));if(state.rkMode[id])nr.mode=state.rkMode[id];s.value=/オンライン/.test(nr.mode||"")?"オンライン":"対面";const p=el("div",{class:"note"});const up=()=>{nr.mode=s.value;state.rkMode[id]=s.value;p.textContent="面接場所に入れる内容："+RK_PLACE[s.value];};s.addEventListener("change",up);up();return el("div",{},el("label",{},"面接の形式　",s),p);}
   function composeText(a,nr){
     const name=(a.name||"").trim(),sei=name.split(/[\s　]+/)[0]||name;const st=state.settings||{};
-    const head=name+"様\n\nお世話になっております。\n株式会社ExKeyの内田です。\n\n",tail="\n\nどうぞよろしくお願いいたします。\n\n株式会社ExKey\n内田";
-    if(nr.round==="1次")return head+"この度はご応募いただき、ありがとうございます！\nぜひ一度、オンラインでカジュアルにお話しできれば嬉しいです。\n\n当日は、社内の取り組みや評価制度などを簡単にご紹介しつつ、弊社でどのようなキャリアが描けるかもお話しできればと思っております。\n"+sei+"様のご経験やご希望の働き方についてもお聞かせください。\n\n下記のURLから、ご都合のよい日時をお選びください（所要60分・オンライン）。\n"+(st.timerexUrl||"")+"\nご予約いただくと、確定のご連絡が自動で届きます。\nご希望の日時が見当たらない場合は、このメッセージにご返信ください。"+tail;
+    const me=senderOf(a);const head=name+"様\n\nお世話になっております。\n株式会社ExKeyの"+me+"です。\n\n",tail="\n\nどうぞよろしくお願いいたします。\n\n株式会社ExKey\n"+me;
+    if(nr.round==="1次")return head+"この度はご応募いただき、ありがとうございます！\nぜひ一度、オンラインでカジュアルにお話しできれば嬉しいです。\n\n当日は、社内の取り組みや評価制度などを簡単にご紹介しつつ、弊社でどのようなキャリアが描けるかもお話しできればと思っております。\n"+sei+"様のご経験やご希望の働き方についてもお聞かせください。\n\n下記のURLから、ご都合のよい日時をお選びください（所要60分・オンライン）。\n"+timerex1(a)+"\nご予約いただくと、確定のご連絡が自動で届きます。\nご希望の日時が見当たらない場合は、このメッセージにご返信ください。"+tail;
     const online=/オンライン/.test(nr.mode||"");
     if(online&&st.timerexUrlOnline)return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接（オンライン・60分）にお進みいただきたく、ご連絡いたしました。\n\n下記のURLから、ご都合のよい日時をお選びください。\n"+st.timerexUrlOnline+"\nご希望の日時が見当たらない場合は、このメッセージにご返信ください。"+tail;
     // 2次以降：基本は来社。日程は先方から候補日をいくつかもらう（2026-12-02 指示）
     const place=online?"形式：オンライン（URLは日程確定後にお送りします）":"場所：弊社オフィス（ぜひ一度ご来社いただき、オフィスの雰囲気も見ていただければと思います）\n※詳しい場所は日程確定時にご案内します。ご来社が難しい場合はオンラインでも対応いたしますので、お気軽にお知らせください。";
-    return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接にお進みいただきたく、ご連絡いたしました。\n\n"+place+"\n所要時間：60分程度\n面接担当："+(nr.interviewer||"内田")+"\n\nお手数ですが、ご都合のよい日時の候補を3つほどお知らせいただけますでしょうか。\n（例：「12月8日 14時以降」「12月9日 午前中」など）\nいただいた候補から調整のうえ、確定のご連絡をいたします。"+tail;
+    return head+"先日はお時間をいただき、ありがとうございました。\nぜひ次のステップとして、"+nr.round+"面接にお進みいただきたく、ご連絡いたしました。\n\n"+place+"\n所要時間：60分程度\n面接担当："+(nr.interviewer||senderOf(a))+"\n\nお手数ですが、ご都合のよい日時の候補を3つほどお知らせいただけますでしょうか。\n（例：「12月8日 14時以降」「12月9日 午前中」など）\nいただいた候補から調整のうえ、確定のご連絡をいたします。"+tail;
   }
   function startCompose(a,nr){state.nexting=null;state.composing={id:a.id,nr,text:composeText(a,nr)};render();}
   function composeForm(a){
     const cp=state.composing,nr=cp.nr,way=sendWay(a);const now=new Date().toISOString();
     const box=el("div",{class:"inline-form",style:"display:block"});
-    box.append(el("div",{class:"note"},nr.round+"面接（"+(nr.mode||"")+"・面接者 "+(nr.interviewer||"内田")+"）の日程調整 ／ "+(a.media||"")));
+    box.append(el("div",{class:"note"},nr.round+"面接（"+(nr.mode||"")+"・面接者 "+(nr.interviewer||senderOf(a))+"）の日程調整 ／ "+(a.media||"")));
     if(way==="recruit"){
       box.append(el("div",{class:"note"},"リクナビHRTech（人材紹介）はメッセージを送りません。承認すると、自動処理が「選考結果/終了」で『合格』→日程調整方法「直近の日程から1週間」「エージェントからの通知」を押します。"));
       box.append(recruitMode(nr,a.id));
@@ -518,8 +522,8 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(state.composing&&state.composing.id===a.id){c.append(composeForm(a));return c;}
     if(a.status==="未選考"||a.status==="要確認"){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
-      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,{round:"1次",mode:first1(a),interviewer:"内田",requestedAt:now})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
-    }else if(a.status==="通過"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,a.nextRound||{round:"1次",mode:first1(a),interviewer:"内田"})},"文面を作って送る"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
+      else acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,{round:"1次",mode:first1(a),interviewer:senderOf(a),requestedAt:now})},"1次面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"));
+    }else if(a.status==="通過"){acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>startCompose(a,a.nextRound||{round:"1次",mode:first1(a),interviewer:senderOf(a)})},"文面を作って送る"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",nextRound:null,decidedAt:null})},"取り消す"));}
     else if(a.status==="送信確認待ち"){
       if(a.draftKind==="リクナビ合格"||a.media==="人材紹介"&&!a.draft){const rn=Object.assign({},a.nextRound||{round:a.currentRound?nextRound(a.currentRound):"1次",mode:"対面",interviewer:"内田"});
         c.append(el("div",{class:"note"},"リクナビHRTechで『合格』→「直近の日程から1週間」「エージェントからの通知」を押します。（"+rn.round+"面接・面接者 "+(rn.interviewer||"内田")+"）"),recruitMode(rn,a.id));
@@ -1152,8 +1156,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"ログインできる人")),el("div",{class:"tbl"},el("table",{},el("thead",{},el("tr",{},...["メール","表示名","権限","状態","最終ログイン",""].map(h=>el("th",{},h)))),ub)),f,
       el("span",{class:"muted"},"ここにないメールアドレスではログインできません（確認コードも送られません）。無効にすると、その人はすぐにログアウトされます。")));
     const s=state.settings||{};
-    const sf=el("form",{class:"req",onsubmit:async e=>{e.preventDefault();const fd=new FormData(sf);await upd("meta/settings",{timerexUrl:fd.get("t1"),timerexUrlOnline:fd.get("t2")});banner("保存しました。");render();}},
+    const sf=el("form",{class:"req",onsubmit:async e=>{e.preventDefault();const fd=new FormData(sf);await upd("meta/settings",{timerexUrl:fd.get("t1"),timerexUrlOnline:fd.get("t2"),timerexUrlAid:fd.get("t3")});banner("保存しました。");render();}},
       el("label",{class:"wide"},"1次（カジュアル面談）のTimeRex URL",el("input",{name:"t1",value:s.timerexUrl||""})),
+      el("label",{class:"wide"},"AIディレクターの1次（工藤）のTimeRex URL",el("input",{name:"t3",value:s.timerexUrlAid||KUDO_TIMEREX})),
       el("label",{class:"wide"},"2次以降・オンライン面接のTimeRex URL（空なら2次以降は候補日時を文面に入れて送ります）",el("input",{name:"t2",value:s.timerexUrlOnline||""})),
       el("div",{style:"display:flex;align-items:flex-end"},el("button",{class:"btn pri",type:"submit"},"保存")));
     box.append(el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"日程調整")),sf));
