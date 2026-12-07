@@ -374,6 +374,10 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .skill .skin{width:52px;padding:2px 4px;font-size:13px;border:1px solid #ccd;border-radius:4px;text-align:right}
 .skill.big .skl{font-size:14px}.skill.big .skin{width:70px;font-size:15px}
 .skill .skin.saved{border-color:#2e9d5b;background:#eefaf2}
+/* AI評価のマウスオーバー（職歴の詳細） */
+.tag.ai[tabindex]{cursor:help;margin-left:4px;white-space:nowrap}
+.aitip{position:fixed;z-index:9999;max-width:440px;background:#fff;border:1px solid #cfd6e4;border-radius:8px;box-shadow:0 8px 24px rgba(20,30,60,.18);padding:10px 12px;font-size:13px;line-height:1.6;pointer-events:none}
+.aitip-h{font-weight:700;margin-bottom:2px}.aitip-s{font-weight:700;margin-top:6px}.aitip-b{white-space:pre-wrap;margin-top:2px}
 
 </style>
 </head>
@@ -401,7 +405,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261207204242";
+  const BUILD="20261207205336";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -851,7 +855,20 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const w=el("span",{class:"docs"+(big?" big":"")});fs.forEach(f=>w.append(el("a",{class:"doc",href:f.url,target:"_blank",rel:"noopener",title:(f.kind||"書類")+"："+(f.name||"")+"（Googleドライブで開く）"},"📄"+(big?" "+(f.kind||"書類"):""))));return w;}
   // AI評価（書類選考のとき、職務経歴書・レジュメから当社に合うかを100点満点で。docs の aieval/<応募者id>）
   const aiOf=a=>a&&state.aiEval&&state.aiEval[a.id]&&typeof state.aiEval[a.id].score==="number"?state.aiEval[a.id]:null;
-  function aiTag(a){const ev=aiOf(a);if(!ev)return null;const s=ev.score;return el("span",{class:"tag ai "+(s>=70?"hi":s>=50?"mid":"lo"),title:"AI評価（職務経歴書・レジュメから当社に合うか）"},"AI評価 "+s+"点");}
+  function aiTag(a,tip){const ev=aiOf(a);if(!ev)return null;const s=ev.score;
+    if(!tip)return el("span",{class:"tag ai "+(s>=70?"hi":s>=50?"mid":"lo"),title:"AI評価（職務経歴書・レジュメから当社に合うか）"},"AI評価 "+s+"点");
+    // 応募者一覧：マウスを乗せると職歴の詳細とAI評価の中身を出す（2026-12-07 指示）
+    let box=null;const hide=()=>{if(box){box.remove();box=null;}};
+    const show=e=>{hide();const f=a.fields||{};const job=String(a.summary||f["職務内容"]||"").trim();
+      box=el("div",{class:"aitip"},el("div",{class:"aitip-h"},a.name+"　AI評価 "+s+"点"+(ev.verdict?"（"+ev.verdict+"）":"")),
+        el("div",{class:"muted"},[a.age,a.school||f["学歴"],a.company?"現職・前職："+a.company:""].filter(Boolean).join("／")),
+        el("div",{class:"aitip-s"},"職歴"),el("div",{class:"aitip-b"},job||"（職歴の記載がまだありません）"),
+        ev.good&&ev.good.length?el("div",{class:"aitip-b"},"◎ "+ev.good.join("／")):null,
+        ev.concerns&&ev.concerns.length?el("div",{class:"aitip-b"},"△ "+ev.concerns.join("／")):null,
+        ev.basis?el("div",{class:"muted"},"根拠："+ev.basis):null);
+      document.body.append(box);const r=e.currentTarget.getBoundingClientRect();const w=box.offsetWidth,h=box.offsetHeight;
+      let x=r.left,y=r.bottom+6;if(x+w>innerWidth-8)x=innerWidth-w-8;if(y+h>innerHeight-8)y=Math.max(8,r.top-h-6);box.style.left=x+"px";box.style.top=y+"px";};
+    return el("span",{class:"tag ai "+(s>=70?"hi":s>=50?"mid":"lo"),tabindex:"0",onmouseenter:show,onmouseleave:hide,onfocus:show,onblur:hide},"AI "+s+"点");}
   function aiNote(ev){const w=el("div",{class:"note ai"});w.append(el("b",{},"AI評価 "+ev.score+"点"+(ev.verdict?"（"+ev.verdict+"）":"")+"："));
     if(ev.good&&ev.good.length)w.append(el("div",{},"◎ "+ev.good.join("／")));if(ev.concerns&&ev.concerns.length)w.append(el("div",{},"△ "+ev.concerns.join("／")));
     if(ev.basis)w.append(el("div",{class:"muted"},"根拠："+ev.basis));return w;}
@@ -1507,9 +1524,13 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       if(iso&&a.interviewAt&&String(a.interviewAt).slice(0,10)===iso)return when(a.interviewAt);
       if(iso)return when(iso);if(rd&&rd.date)return when(rd.date);return sv;};
     // 評価：シートの「n次選考」→なければ面接記録の点数（面接者(点数)）
-    const ivScore=(a,r)=>{const v=F(a,r+"選考");if(v)return fmtScore(v);const rd=ivRound(a,r);if(rd&&rd.score!=null&&rd.score!=="")return (rd.interviewer||"")+"("+rd.score+")";return "";};
+    // 面接者名が抜けている点数には、面接記録→その回の担当→1次の既定（広告運用=内田・AIディレクター=工藤）の順で名前を補う（2026-12-07 指摘「高橋 亮の点数の前に内田がない」）
+    const whoFor=(a,r,rd)=>(rd&&rd.interviewer)||(roundOf(a)===r&&a.interviewer)||(r==="1次"?senderOf(a):"")||"";
+    const ivScore=(a,r)=>{const rd=ivRound(a,r);const v=F(a,r+"選考");
+      if(v){const t=fmtScore(v);return /^\(?\d+(\.\d+)?\)?$/.test(t.trim())?whoFor(a,r,rd)+"("+t.replace(/[()]/g,"")+")":t;}
+      if(rd&&rd.score!=null&&rd.score!=="")return whoFor(a,r,rd)+"("+rd.score+")";return "";};
     const tb=el("table",{},el("thead",{},el("tr",{},...["応募日","名前","媒体・経路","状態","進捗（シート）","スキル点数","面接実施","年齢","前職","1次選考日","1次選考","2次選考日","2次選考","備考"].map(h=>el("th",{},h)))));const b=el("tbody");
-    rows.forEach(a=>b.append(el("tr",{},el("td",{class:"num"},md(a.appliedAt)),el("td",{},el("button",{class:"linkname",onclick:()=>openDetail(a)},a.name),docIcons(a)),el("td",{},(a.media||"")+(a.route?"・"+a.route:"")),
+    rows.forEach(a=>b.append(el("tr",{},el("td",{class:"num"},md(a.appliedAt)),el("td",{},el("button",{class:"linkname",onclick:()=>openDetail(a)},a.name),docIcons(a),aiTag(a,true)),el("td",{},(a.media||"")+(a.route?"・"+a.route:"")),
       el("td",{},el("span",{class:"st "+(STATUS_COLOR[a.status]||"grey")},pillText(a))),el("td",{},sheetSt(a)),el("td",{},skillInputs(a)),el("td",{},ivDone(a)),el("td",{class:"num"},a.age||""),el("td",{},a.company||""),
       el("td",{class:"num"},ivDate(a,"1次")),el("td",{},ivScore(a,"1次")),el("td",{class:"num"},ivDate(a,"2次")),el("td",{},ivScore(a,"2次")),el("td",{style:"max-width:220px;white-space:normal"},F(a,"備考")))));
     if(!rows.length)b.append(el("tr",{},el("td",{colspan:"14",class:"muted"},state.loaded?"該当する応募者はいません":"読み込み中…")));tb.append(b);
