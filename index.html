@@ -409,7 +409,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261207210350";
+  const BUILD="20261207211021";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -857,13 +857,14 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     return w;}
   // 経験者見込み：ボードで付けたチェック（expCheck）→ なければシートの「経験者見込み」列（集計用の履歴・取り込み時の値）2026-12-07
   const nmKey=s=>String(s||"").replace(/[\s　]/g,"");
-  function expOn(a){if(typeof a.expCheck==="boolean")return a.expCheck;const k=nmKey(a.name);
+  const expPend={}; // 押した直後の値（保存前に始まった自動読み込みが古い値で描き直すのを防ぐ・3分）
+  function expOn(a){const pd=expPend[a.id];if(pd&&Date.now()-pd.t<180000)return pd.v;if(typeof a.expCheck==="boolean")return a.expCheck;const k=nmKey(a.name);
     for(const h of Object.values(state.hist||{})){if(h.job!==a.job)continue;for(const r of h.rows)if(r.length>4&&nmKey(r[4])===k)return true;}
     return (a.fields&&a.fields["経験者見込み"])==="TRUE";}
   function expBox(a){const on=expOn(a);const inp=el("input",{type:"checkbox",class:"expck","aria-label":a.name+" を経験者見込みにする",title:"経験者見込み（集計・分析の「経験者見込み」に入ります）",
       onclick:e=>e.stopPropagation(),
-      onchange:async e=>{const v=e.target.checked;e.target.disabled=true;const ok=await upd("applicants/"+a.id,{expCheck:v});e.target.disabled=false;
-        if(!ok){e.target.checked=!v;return;}e.target.parentNode.classList.add("saved");setTimeout(()=>e.target.parentNode&&e.target.parentNode.classList.remove("saved"),1200);load(true);}});
+      onchange:async e=>{const v=e.target.checked;expPend[a.id]={v,t:Date.now()};e.target.disabled=true;const ok=await upd("applicants/"+a.id,{expCheck:v});e.target.disabled=false;
+        if(!ok){delete expPend[a.id];e.target.checked=!v;return;}expPend[a.id]={v,t:Date.now()};e.target.parentNode.classList.add("saved");setTimeout(()=>e.target.parentNode&&e.target.parentNode.classList.remove("saved"),1200);load(true);}});
     inp.checked=on;return el("label",{class:"expwrap"},inp);}
   function docIcons(a,big){const fs=((a&&state.fileDocs&&state.fileDocs[a.id])||(a&&a.files)||[]).filter(f=>f&&f.url);if(!fs.length)return null;
     const w=el("span",{class:"docs"+(big?" big":"")});fs.forEach(f=>w.append(el("a",{class:"doc",href:f.url,target:"_blank",rel:"noopener",title:(f.kind||"書類")+"："+(f.name||"")+"（Googleドライブで開く）"},"📄"+(big?" "+(f.kind||"書類"):""))));return w;}
