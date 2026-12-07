@@ -368,6 +368,12 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .tbl-scroll{overflow-x:auto}
 .gap-tbl td:first-child,.gap-tbl th:first-child{text-align:left}
 .wk-tbl td:first-child,.wk-tbl th:first-child{text-align:left;white-space:nowrap}
+/* スキル点数（コンサル・運用） */
+.skill{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.skill .skl{display:inline-flex;gap:3px;align-items:center;font-size:12px;color:var(--muted,#666)}
+.skill .skin{width:52px;padding:2px 4px;font-size:13px;border:1px solid #ccd;border-radius:4px;text-align:right}
+.skill.big .skl{font-size:14px}.skill.big .skin{width:70px;font-size:15px}
+.skill .skin.saved{border-color:#2e9d5b;background:#eefaf2}
 
 </style>
 </head>
@@ -395,7 +401,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261203211345";
+  const BUILD="20261207204242";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -822,6 +828,25 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 
   // ---------------------------------------------------------------- 応募者の詳細
   // 履歴書・職務経歴書（Googleドライブの「採用ボード_応募書類」フォルダ。閲覧はボード利用者だけ）。docs の files/<応募者id> = {files:[…]}（または a.files）。files=[{kind:"履歴書"|"職務経歴書"|"履歴書・職務経歴書"|"推薦状"|"プロフィール", name, url}]
+  // シートD列「進捗」：ボードの状態から計算（GAS sheetStatusFor_ と同じ規則）。取り込み時の a.sheetStatus は古いまま残るため（2026-12-07 指摘）
+  const KJ={"1次":"一次","2次":"二次","3次":"三次"};
+  function sheetSt(a){const r=a.currentRound||(a.nextRound&&a.nextRound.round)||"1次";const k=KJ[r]||"三次";
+    switch(a.status){case"未選考":return "書類選考";
+      case"通過":case"送信確認待ち":case"送信待ち":case"日程調整中":{const nr=(a.nextRound&&a.nextRound.round)||r;return (KJ[nr]||"三次")+"面接日程調整中";}
+      case"日程確定":case"実施済み":return k==="三次"?"三次面接日程確定内定検討":k+"面接日程確定";
+      case"内定":return "内定";case"辞退":case"欠席":return "辞退";
+      case"見送り":return !a.currentRound?"書類選考NG":(a.currentRound==="1次"?"採用見送り(一次)":"採用見送り(二次)");}
+    return a.sheetStatus||"";}
+  // スキル点数（コンサル・運用）：面接官が手で入れる。applicants/<id> の skillScore={consult,ops}（2026-12-07 指示）
+  const SK=[["consult","コンサル"],["ops","運用"]];
+  function skillInputs(a,big){const cur=a.skillScore||{};const w=el("span",{class:"skill"+(big?" big":"")});
+    SK.forEach(([k,lb])=>{const inp=el("input",{type:"number",min:"0",max:"100",step:"0.5",inputmode:"decimal",class:"skin","aria-label":a.name+" の"+lb+"の点数",placeholder:"–",value:cur[k]!=null&&cur[k]!==""?String(cur[k]):null,
+        onclick:e=>e.stopPropagation(),
+        onchange:async e=>{const v=e.target.value.trim();const n=v===""?null:Number(v);if(v!==""&&(isNaN(n)||n<0||n>100)){alert("0〜100の数字で入れてください");e.target.value=cur[k]!=null?cur[k]:"";return;}
+          const fresh=state.all.find(x=>x.id===a.id)||a;const next=Object.assign({},fresh.skillScore||{},{[k]:n,at:new Date().toISOString(),by:(state.me&&state.me.name)||""});
+          e.target.disabled=true;const ok=await upd("applicants/"+a.id,{skillScore:next});e.target.disabled=false;if(ok){e.target.classList.add("saved");setTimeout(()=>e.target.classList.remove("saved"),1200);}}});
+      w.append(el("label",{class:"skl"},el("span",{},lb),inp));});
+    return w;}
   function docIcons(a,big){const fs=((a&&state.fileDocs&&state.fileDocs[a.id])||(a&&a.files)||[]).filter(f=>f&&f.url);if(!fs.length)return null;
     const w=el("span",{class:"docs"+(big?" big":"")});fs.forEach(f=>w.append(el("a",{class:"doc",href:f.url,target:"_blank",rel:"noopener",title:(f.kind||"書類")+"："+(f.name||"")+"（Googleドライブで開く）"},"📄"+(big?" "+(f.kind||"書類"):""))));return w;}
   // AI評価（書類選考のとき、職務経歴書・レジュメから当社に合うかを100点満点で。docs の aieval/<応募者id>）
@@ -837,12 +862,13 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const close=()=>{state.detail=null;document.querySelectorAll(".overlay").forEach(o=>o.remove());};
     const kv=el("div",{class:"kv"});
     const order=Array.isArray(a.fieldOrder)?a.fieldOrder:Object.keys(a.fields||{});
-    order.forEach(k=>{let v=(a.fields||{})[k];if(v==="TRUE")v="✓";else if(v==="FALSE")v="—";kv.append(el("div",{},k),el("div",{},v||""));});
+    order.forEach(k=>{let v=k==="進捗"?sheetSt(a):(a.fields||{})[k];if(v==="TRUE")v="✓";else if(v==="FALSE")v="—";kv.append(el("div",{},k),el("div",{},v||""));});
     const iv=ivFor(a);
     const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov)close();}},
       el("div",{class:"drawer"+(iv?" wide":""),role:"dialog","aria-label":a.name+" の詳細"},
         el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"},el("h2",{style:"font-size:18px"},a.name),docIcons(a,true)),el("div",{style:"display:flex;gap:8px"},el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"),el("button",{class:"btn",onclick:close},"閉じる"))),
         el("div",{class:"tags"},el("span",{class:"tag job"},a.job||""),el("span",{class:"tag"},(a.media||"")+(a.route?"・"+a.route:"")),el("span",{class:"pill p-"+a.status},pillText(a)),a.sheetRow?el("span",{class:"tag"},(a.tab||"").replace("⭐️","")+" "+a.sheetRow+"行目"):null,aiTag(a)),aiOf(a)?aiNote(aiOf(a)):null,
+        el("div",{class:"note"},el("b",{},"スキル点数（0〜100・手入力）　"),skillInputs(a,true)),
         a.interviewAt?el("div",{class:"note"},roundOf(a)+"面接 "+when(a.interviewAt)):null,
         el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{},"面接記録"),el("button",{class:"btn pri",onclick:()=>openIvEdit(ivForOrNew(a),roundOf(a))},iv?"編集・点数をつける":"面接記録を作る・点数をつける")),iv?ivView(iv):el("div",{class:"muted"},"面接記録はまだありません。"),
         el("h2",{},"シートの内容（全列）"),kv,
@@ -1461,7 +1487,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const mf=el("div",{class:"filters"},el("span",{class:"muted",style:"align-self:center"},"媒体"));meds.forEach(m=>mf.append(el("button",{class:"chip","aria-pressed":String(selM===m),onclick:()=>{state.media=m;render();}},m+(m==="すべて"?"":"（"+state.apps.filter(a=>MED(a)===m&&byJob(a)).length+"）"))));
     // 結果の内訳（状態の絞り込みに関係なく、媒体・職種・検索に合う全員）
     const pool=state.apps.filter(byMed).filter(byJob).filter(matchQ);
-    const shoNG=a=>/書類選考NG|書類NG/.test(a.sheetStatus||"")||(a.status==="見送り"&&!a.currentRound&&ivN(a)<=0);
+    const shoNG=a=>/書類選考NG|書類NG/.test(sheetSt(a))||(a.status==="見送り"&&!a.currentRound&&ivN(a)<=0);
     const RES=[["応募",()=>true],["書類選考中",a=>a.status==="未選考"],["書類NG",shoNG],["面接の日程調整中",a=>["通過","送信確認待ち","送信待ち","日程調整中"].includes(a.status)],["面接予定",a=>a.status==="日程確定"],["面接実施",a=>ivN(a)>0],["面接後の見送り",a=>a.status==="見送り"&&!shoNG(a)],["辞退・欠席",a=>["辞退","欠席"].includes(a.status)],["内定",a=>a.status==="内定"],["要確認",a=>a.status==="要確認"]];
     const total=pool.length;const sum=el("div",{class:"filters",style:"gap:6px 14px"});
     RES.forEach(([k,fn],i)=>{const n=pool.filter(fn).length;if(i&&!n)return;sum.append(el("span",{},el("span",{class:"muted"},k+" "),el("b",{},String(n)),i&&total&&k!=="応募"?el("span",{class:"muted"},"（"+Math.round(n*100/total)+"%）"):null));});
@@ -1482,11 +1508,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       if(iso)return when(iso);if(rd&&rd.date)return when(rd.date);return sv;};
     // 評価：シートの「n次選考」→なければ面接記録の点数（面接者(点数)）
     const ivScore=(a,r)=>{const v=F(a,r+"選考");if(v)return fmtScore(v);const rd=ivRound(a,r);if(rd&&rd.score!=null&&rd.score!=="")return (rd.interviewer||"")+"("+rd.score+")";return "";};
-    const tb=el("table",{},el("thead",{},el("tr",{},...["応募日","名前","媒体・経路","状態","進捗（シート）","面接実施","年齢","前職","1次選考日","1次選考","2次選考日","2次選考","備考"].map(h=>el("th",{},h)))));const b=el("tbody");
+    const tb=el("table",{},el("thead",{},el("tr",{},...["応募日","名前","媒体・経路","状態","進捗（シート）","スキル点数","面接実施","年齢","前職","1次選考日","1次選考","2次選考日","2次選考","備考"].map(h=>el("th",{},h)))));const b=el("tbody");
     rows.forEach(a=>b.append(el("tr",{},el("td",{class:"num"},md(a.appliedAt)),el("td",{},el("button",{class:"linkname",onclick:()=>openDetail(a)},a.name),docIcons(a)),el("td",{},(a.media||"")+(a.route?"・"+a.route:"")),
-      el("td",{},el("span",{class:"st "+(STATUS_COLOR[a.status]||"grey")},pillText(a))),el("td",{},a.sheetStatus||""),el("td",{},ivDone(a)),el("td",{class:"num"},a.age||""),el("td",{},a.company||""),
+      el("td",{},el("span",{class:"st "+(STATUS_COLOR[a.status]||"grey")},pillText(a))),el("td",{},sheetSt(a)),el("td",{},skillInputs(a)),el("td",{},ivDone(a)),el("td",{class:"num"},a.age||""),el("td",{},a.company||""),
       el("td",{class:"num"},ivDate(a,"1次")),el("td",{},ivScore(a,"1次")),el("td",{class:"num"},ivDate(a,"2次")),el("td",{},ivScore(a,"2次")),el("td",{style:"max-width:220px;white-space:normal"},F(a,"備考")))));
-    if(!rows.length)b.append(el("tr",{},el("td",{colspan:"13",class:"muted"},state.loaded?"該当する応募者はいません":"読み込み中…")));tb.append(b);
+    if(!rows.length)b.append(el("tr",{},el("td",{colspan:"14",class:"muted"},state.loaded?"該当する応募者はいません":"読み込み中…")));tb.append(b);
     return el("div",{class:"col"},title("応募者一覧",rows.length+"人"),el("div",{style:"display:flex;flex-wrap:wrap;gap:12px"},f,jobChips(state.apps)),mf,sumCard,el("section",{class:"card"},el("div",{class:"tbl"},tb)));
   }
   function vSettings(){
