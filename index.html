@@ -409,7 +409,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261207211021";
+  const BUILD="20261210133632";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -720,7 +720,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const close=()=>{document.querySelectorAll(".overlay").forEach(o=>o.remove());};
     const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov)close();}},el("div",{class:"drawer",role:"dialog","aria-label":"文字起こしを貼る"},
       el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},el("h2",{style:"font-size:18px"},"文字起こしを貼る"),el("button",{class:"btn",onclick:close},"閉じる")),
-      el("span",{class:"muted"},"保存すると、次の自動処理で「面接ヒアリングシート」（佐藤 潤さんのときと同じ形式）に整えて、面接記録と面接シートに入ります。"),f));
+      el("span",{class:"muted"},"保存すると、次の自動処理で「面接ヒアリングシート」（これまでの面接シートと同じ形式）に整えて、面接記録と面接シートに入ります。"),f));
     document.body.append(ov);setTimeout(()=>{const t=f.querySelector("textarea");t&&t.focus();},50);
   }
 
