@@ -186,6 +186,7 @@ form.req textarea{min-height:80px;resize:vertical}
 .tag.ok{background:var(--green-soft);color:var(--green)}
 .p-実施済み{background:var(--accent-soft);color:var(--accent)}
 .p-内定{background:var(--green-soft);color:var(--green)}
+.p-候補者{background:var(--green-soft);color:var(--green);font-weight:700}
 .p-辞退,.p-欠席{background:var(--grey-soft);color:var(--ink-3)}
 .today-card{background:var(--card-2);border-radius:var(--r);padding:12px 14px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px 12px;align-items:start}
 .today-card .tc-time{font-family:var(--f-num);font-size:18px;font-weight:700;color:var(--accent)}
@@ -409,7 +410,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261210133632";
+  const BUILD="20261217173828";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -462,12 +463,15 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function md(s){return s?String(s).slice(5,10).replace("-","/"):"";}
   const nk=s=>String(s||"").replace(/[\s　]/g,"").replace(/[（(].*$/,"").replace(/さん$/,"");
   const isAfter=a=>["実施済み","選考中"].includes(a.status)||(a.status==="日程確定"&&a.interviewAt&&String(a.interviewAt).slice(0,10)<today());
-  const tasks=()=>state.apps.filter(a=>["未選考","通過","送信確認待ち","要確認"].includes(a.status)||isAfter(a));
+  // 候補者：2次以降の面接を終えて内定を検討している人（2026-12-17 指示）
+  const isLate=a=>ROUNDS.indexOf(roundOf(a))>=1;
+  const tasks=()=>state.apps.filter(a=>["未選考","通過","送信確認待ち","要確認","候補者"].includes(a.status)||isAfter(a));
   function taskKind(a){
     if(a.status==="未選考")return {k:"doc",l:"書類選考：1次面接に進めるか判断"};
     if(a.status==="送信確認待ち")return {k:"send",l:"文面の承認："+(a.draftKind||((a.nextRound&&a.nextRound.round)||"1次")+"面接の日程調整")+"（承認するとすぐ送ります）"};
     if(a.status==="通過")return {k:"send",l:"文面の承認："+((a.nextRound&&a.nextRound.round)||"1次")+"面接の日程調整（『文面を作って送る』から）"};
     if(a.status==="要確認")return {k:"check",l:"要確認"};
+    if(a.status==="候補者")return {k:"after",l:"候補者（"+roundOf(a)+"面接まで実施）：内定にするか判断"};
     if(isAfter(a)){const r=roundOf(a);return {k:"after",l:r+"面接後："+nextRound(r)+"面接に進めるか判断（内定・見送りも）"};}
     return null;
   }
@@ -478,10 +482,10 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   // 今日の面接＋過去の面接で記録がまだの人（記録が入るまでずっと残す）
   const todays=()=>state.apps.filter(a=>{if(!a.interviewAt||ivDate(a)>today())return false;
     if(ivDate(a)===today()&&a.lastResultDate===today()&&["欠席","辞退","日程調整中"].includes(a.status))return true;
-    return ["日程確定","選考中","実施済み"].includes(a.status)&&!hasRecord(a);}).sort((x,y)=>String(x.interviewAt).localeCompare(String(y.interviewAt)));
+    return ["日程確定","選考中","実施済み","候補者"].includes(a.status)&&!hasRecord(a);}).sort((x,y)=>String(x.interviewAt).localeCompare(String(y.interviewAt)));
   const todayOnly=()=>state.apps.filter(a=>a.interviewAt&&ivDate(a)===today()&&!["見送り","内定"].includes(a.status));
   const doneToday=a=>["欠席","辞退","日程調整中"].includes(a.status)&&a.lastResultDate===today();
-  const STATUS_COLOR={"未選考":"orange","通過":"blue","日程調整中":"blue","選考中":"blue","送信確認待ち":"red","要確認":"red","日程確定":"green","実施済み":"blue","内定":"green","見送り":"grey","辞退":"grey","欠席":"grey"};
+  const STATUS_COLOR={"未選考":"orange","通過":"blue","日程調整中":"blue","選考中":"blue","送信確認待ち":"red","要確認":"red","日程確定":"green","実施済み":"blue","候補者":"green","内定":"green","見送り":"grey","辞退":"grey","欠席":"grey"};
   function matchQ(a){const q=state.q.trim().toLowerCase();return !q||[a.name,a.company,a.school,a.summary,a.media,a.job].join(" ").toLowerCase().includes(q);}
   const roundOf=a=>a.currentRound||"1次";
   const nextRound=r=>ROUNDS[Math.min(ROUNDS.length-1,ROUNDS.indexOf(r)+1)]||"2次";
@@ -537,6 +541,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     if(a.status==="日程確定")return roundOf(a)+"面接 日程確定";
     if(a.status==="日程調整中")return roundOf(a)+"面接 日程調整中";
     if(a.status==="実施済み")return roundOf(a)+"面接 実施済み";
+    if(a.status==="候補者")return "候補者（内定検討）";
     return a.status;
   }
   function nextForm(a){
@@ -641,11 +646,12 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       if(a.sendText){const pre=el("pre",{style:"white-space:pre-wrap;font-size:12px;background:var(--bg-soft,#f6f6f6);padding:8px;border-radius:6px;max-height:180px;overflow:auto"});pre.textContent=a.sendText;c.append(pre);}
       acts.append(el("span",{class:"muted"},"承認済み（"+when(a.approvedAt)+"）。数分以内に送信し、送ったら「日程調整中」に変わります。"),
         el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"送信確認待ち",draft:a.sendText,draftKind:a.sendKind,note:"承認を取り消しました。文面を直して承認してください。"})},"承認を取り消す"));}
-    else if((isAfter(a)||a.status==="日程確定")&&!opt.today){
+    else if((isAfter(a)||a.status==="日程確定"||a.status==="候補者")&&!opt.today){
       if(state.confirming===a.id){acts.append(el("span",{class:"muted"},"見送りにしますか？"),el("button",{class:"btn dng",disabled:dis,onclick:()=>{state.confirming=null;setApp(a,{status:"見送り",decidedAt:now,note:""});}},"見送りにする"),el("button",{class:"btn",onclick:()=>{state.confirming=null;render();}},"やめる"));}
       else {const ivr=ivFor(a);const rr=ivr&&(ivr.rounds||[]).find(x=>x.round===roundOf(a));
       acts.append(el("button",{class:"btn",onclick:()=>openIvEdit(ivForOrNew(a),roundOf(a))},rr&&rr.score?roundOf(a)+" "+rr.score+"点（直す）":"点数をつける"));
-      acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>{state.nexting=a.id;render();}},"次の面接に進める"),el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"内定",decidedAt:now})},"内定"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"),el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"));}
+      if(a.status!=="候補者"&&isLate(a)&&a.status!=="日程確定")acts.append(el("button",{class:"btn pri",disabled:dis,onclick:()=>setApp(a,{status:"候補者",note:""})},"候補者にする（内定検討）"));
+      acts.append(el("button",{class:"btn"+(a.status==="候補者"||isLate(a)?"":" pri"),disabled:dis,onclick:()=>{state.nexting=a.id;render();}},"次の面接に進める"),el("button",{class:"btn"+(a.status==="候補者"?" pri":""),disabled:dis,onclick:()=>setApp(a,{status:"内定",decidedAt:now})},"内定"),el("button",{class:"btn",disabled:dis,onclick:()=>{state.confirming=a.id;render();}},"見送り"),el("button",{class:"btn",onclick:()=>openTranscript(a)},"文字起こしを貼る"));}
     }
     else if(ENDED.includes(a.status)){acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:a.currentRound?"実施済み":"未選考",decidedAt:null})},"元に戻す"));}
     if(a.replySend&&a.replySend.text){c.append(el("div",{class:"note"},"返信を承認済み（"+when(a.replySend.approvedAt)+"）。数分以内に"+(a.media||"")+"で送信します。"));}
@@ -674,7 +680,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
         el("div",{style:"display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline"},el("button",{class:"linkname nm",onclick:()=>openDetail(a)},a.name),docIcons(a),el("span",{class:"mt"},[a.age,a.company].filter(Boolean).join(" ／ "))),
         el("div",{class:"tags",style:"margin-top:4px"},el("span",{class:"tag job"},a.job||""),el("span",{class:"tag"},r+"面接"),a.interviewMode?el("span",{class:"tag"},a.interviewMode):null,a.interviewer?el("span",{class:"tag"},"面接者 "+a.interviewer):null,el("span",{class:"tag"},a.media||""))));
     const acts=el("div",{class:"acts"});const now=new Date().toISOString();const dis=!!state.busy[a.id];
-    const result=a.status==="実施済み"?"実施":(a.lastResultDate===td?a.lastResult:null);
+    const result=["実施済み","候補者"].includes(a.status)?"実施":(a.lastResultDate===td?a.lastResult:null);
     if(result){
       acts.append(el("span",{class:"pill p-"+(result==="実施"?"日程確定":"見送り")},result==="実施"?"実施済み":result));
       if(result==="実施"){
@@ -684,7 +690,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       acts.append(el("button",{class:"btn",disabled:dis,onclick:()=>setApp(a,{status:"日程確定",lastResult:null,lastResultDate:null,note:""})},"取り消す"));
     }else{
       acts.append(
-        el("button",{class:"btn pri",disabled:dis,onclick:()=>{setApp(a,{status:"実施済み",lastResult:"実施",lastResultDate:td,doneAt:now}).then(()=>openTranscript(a));}},"実施した → 文字起こしを貼る"),
+        el("button",{class:"btn pri",disabled:dis,onclick:()=>{setApp(a,{status:isLate(a)?"候補者":"実施済み",lastResult:"実施",lastResultDate:td,doneAt:now}).then(()=>openTranscript(a));}},"実施した → 文字起こしを貼る"),
         el("button",{class:"btn",disabled:dis,onclick:()=>{const t=prompt("リスケの理由や希望日（分かれば）","");if(t===null)return;setApp(a,{status:"日程調整中",lastResult:"リスケ",lastResultDate:td,note:"リスケ："+(t||"理由なし"),nextRound:{round:r,mode:a.interviewMode||"オンライン",interviewer:a.interviewer||"内田",requestedAt:now,reschedule:true},rescheduleCount:(a.rescheduleCount||0)+1});}},"リスケ"),
         el("button",{class:"btn",disabled:dis,onclick:()=>{if(!confirm(a.name+" さんを「辞退」にしますか？"))return;setApp(a,{status:"辞退",lastResult:"辞退",lastResultDate:td,decidedAt:now});}},"辞退"),
         el("button",{class:"btn dng",disabled:dis,onclick:()=>{if(!confirm(a.name+" さんを「欠席（連絡なし）」にしますか？"))return;setApp(a,{status:"欠席",lastResult:"欠席",lastResultDate:td,decidedAt:now});}},"欠席（連絡なし）"));
@@ -841,6 +847,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   function sheetSt(a){const r=a.currentRound||(a.nextRound&&a.nextRound.round)||"1次";const k=KJ[r]||"三次";
     switch(a.status){case"未選考":return "書類選考";
       case"通過":case"送信確認待ち":case"送信待ち":case"日程調整中":{const nr=(a.nextRound&&a.nextRound.round)||r;return (KJ[nr]||"三次")+"面接日程調整中";}
+      case"候補者":return "三次面接日程確定内定検討";
       case"日程確定":case"実施済み":return k==="三次"?"三次面接日程確定内定検討":k+"面接日程確定";
       case"内定":return "内定";case"辞退":case"欠席":return "辞退";
       case"見送り":return !a.currentRound?"書類選考NG":(a.currentRound==="1次"?"採用見送り(一次)":"採用見送り(二次)");}
@@ -928,7 +935,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     let s=0;
     if(!/^(書類選考|書類選考NG|退会済)?$/.test(ss)||!["未選考","見送り","要確認"].includes(st)) s=1;
     if(st==="見送り"&&/書類/.test(ss)) s=0;
-    if(!no&&st!=="欠席"&&((f["1次選考"]&&String(f["1次選考"]).trim())||["実施済み","選考中","内定"].includes(st)||r>=1||/二次|三次|内定|採用見送り/.test(ss))) s=Math.max(s,2);
+    if(!no&&st!=="欠席"&&((f["1次選考"]&&String(f["1次選考"]).trim())||["実施済み","選考中","候補者","内定"].includes(st)||r>=1||/二次|三次|内定|採用見送り/.test(ss))) s=Math.max(s,2);
     if(r>=1||/二次|三次|内定|採用見送り\(二次\)/.test(ss)||(f["2次選考"]&&String(f["2次選考"]).trim())) s=Math.max(s,3);
     if(st==="内定"||/内定/.test(ss)||f["内定"]==="TRUE") s=4;
     return s;
@@ -1500,9 +1507,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const f=a.fields||{};const s1=String(f["1次選考"]||"").trim(),s2=String(f["2次選考"]||"").trim(),ss=String(a.sheetStatus||"");
     if(a.status==="欠席"||/バック|欠席/.test(s1+s2))return -1;
     let n=0;
-    if(s1||["実施済み","選考中","内定"].includes(a.status)&&roundOf(a)==="1次"||/二次|三次|内定|採用見送り\((一|二)次\)/.test(ss)||(f["面接実施"]&&f["面接実施"]!=="FALSE"))n=1;
-    if(s2||/三次|採用見送り\(二次\)/.test(ss)||(/二次面接日程確定/.test(ss)&&a.status==="実施済み"))n=2;
-    const cr=ROUNDS.indexOf(a.currentRound||"");if(a.status==="実施済み"&&cr+1>n)n=cr+1;
+    if(s1||["実施済み","選考中","候補者","内定"].includes(a.status)&&roundOf(a)==="1次"||/二次|三次|内定|採用見送り\((一|二)次\)/.test(ss)||(f["面接実施"]&&f["面接実施"]!=="FALSE"))n=1;
+    if(s2||/三次|採用見送り\(二次\)/.test(ss)||(/二次面接日程確定/.test(ss)&&["実施済み","候補者"].includes(a.status)))n=2;
+    const cr=ROUNDS.indexOf(a.currentRound||"");if(["実施済み","候補者"].includes(a.status)&&cr+1>n)n=cr+1;
     if(String(f["3次選考"]||"").trim())n=Math.max(n,3);
     return n;
   }
@@ -1520,7 +1527,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     // 結果の内訳（状態の絞り込みに関係なく、媒体・職種・検索に合う全員）
     const pool=state.apps.filter(byMed).filter(byJob).filter(matchQ);
     const shoNG=a=>/書類選考NG|書類NG/.test(sheetSt(a))||(a.status==="見送り"&&!a.currentRound&&ivN(a)<=0);
-    const RES=[["応募",()=>true],["書類選考中",a=>a.status==="未選考"],["書類NG",shoNG],["面接の日程調整中",a=>["通過","送信確認待ち","送信待ち","日程調整中"].includes(a.status)],["面接予定",a=>a.status==="日程確定"],["面接実施",a=>ivN(a)>0],["面接後の見送り",a=>a.status==="見送り"&&!shoNG(a)],["辞退・欠席",a=>["辞退","欠席"].includes(a.status)],["内定",a=>a.status==="内定"],["要確認",a=>a.status==="要確認"]];
+    const RES=[["応募",()=>true],["書類選考中",a=>a.status==="未選考"],["書類NG",shoNG],["面接の日程調整中",a=>["通過","送信確認待ち","送信待ち","日程調整中"].includes(a.status)],["面接予定",a=>a.status==="日程確定"],["面接実施",a=>ivN(a)>0],["候補者（内定検討）",a=>a.status==="候補者"],["面接後の見送り",a=>a.status==="見送り"&&!shoNG(a)],["辞退・欠席",a=>["辞退","欠席"].includes(a.status)],["内定",a=>a.status==="内定"],["要確認",a=>a.status==="要確認"]];
     const total=pool.length;const sum=el("div",{class:"filters",style:"gap:6px 14px"});
     RES.forEach(([k,fn],i)=>{const n=pool.filter(fn).length;if(i&&!n)return;sum.append(el("span",{},el("span",{class:"muted"},k+" "),el("b",{},String(n)),i&&total&&k!=="応募"?el("span",{class:"muted"},"（"+Math.round(n*100/total)+"%）"):null));});
     const sumCard=el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},(selM==="すべて"?"全媒体":selM)+"の結果"),el("span",{class:"muted"},"進行中・終了をまとめた全員。％は応募に対する割合。面接実施は1次以上を実施した人")),sum);
@@ -1534,7 +1541,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       m=v.match(/^(\d{1,2})\/(\d{1,2})$/);if(!m)return null;const ap=String(a.appliedAt||"");let y=+(ap.slice(0,4))||new Date().getFullYear();if(ap&&+m[1]<+ap.slice(5,7))y++;return y+"-"+z(+m[1])+"-"+z(+m[2]);};
     const ivRound=(a,r)=>{const v=ivFor(a);return v&&Array.isArray(v.rounds)?v.rounds.find(x=>x&&x.round===r):null;};
     const ivDate=(a,r)=>{
-      if(a.interviewAt&&roundOf(a)===r&&["日程確定","実施済み","選考中","内定","見送り","辞退","欠席"].includes(a.status))return when(a.interviewAt);
+      if(a.interviewAt&&roundOf(a)===r&&["日程確定","実施済み","候補者","選考中","内定","見送り","辞退","欠席"].includes(a.status))return when(a.interviewAt);
       const sv=F(a,r+"選考日");const iso=toIso(sv,a);const rd=ivRound(a,r);
       if(iso&&a.interviewAt&&String(a.interviewAt).slice(0,10)===iso)return when(a.interviewAt);
       if(iso)return when(iso);if(rd&&rd.date)return when(rd.date);return sv;};
