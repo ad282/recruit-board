@@ -410,7 +410,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261217173828";
+  const BUILD="20261217174717";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1014,7 +1014,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   // ---------------------------------------------------------------- 媒体実績（全期間の応募履歴から。期間を自由に選べる）
   const CUR_FROM="2026-10-01"; // 今動いている採用期間の開始（シートの「実績進捗(10/1~)」）
   function histKeys(){const j=state.selJob;if(j&&j!=="すべての職種")return [JOBKEY[j]];return activeJobs().map(x=>JOBKEY[x]);}
-  function histRows(){const out=[];histKeys().forEach(k=>{const h=state.hist&&state.hist[k];if(!h)return;h.rows.forEach(r=>{const d=String(r[0]);out.push({d:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),media:h.media[r[1]],route:h.route[r[2]]||"",f:r[3],job:h.job,ex:r.length>4?r.slice(4):null});});});return out;}
+  // 候補者見込み＝1次面談を実施して2次以降に進んだ人（シートのチェックがなくても数える）2026-12-17
+  const candF=f=>((f&2)&&(f&64))?(f|8):f;
+  function histRows(){const out=[];histKeys().forEach(k=>{const h=state.hist&&state.hist[k];if(!h)return;h.rows.forEach(r=>{const d=String(r[0]);out.push({d:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),media:h.media[r[1]],route:h.route[r[2]]||"",f:candF(r[3]),job:h.job,ex:r.length>4?r.slice(4):null});});});return out;}
   function histMin(){const r=histRows();return r.length?r.reduce((m,x)=>x.d<m?x.d:m,"9999"):CUR_FROM;}
   const normRoute=r=>{r=String(r||"").replace(/株式会社|\s/g,"");if(/geekly|ギークリー/i.test(r))return "ギークリー";if(/パーソル/.test(r))return "パーソルキャリア";if(/ワークポート/.test(r))return "ワークポート";if(/heartfull/i.test(r))return "Heart Full";if(/インディード|リクルート/.test(r))return r.includes("インディード")?"インディードリクルートパートナーズ":"リクルート";return r||"（不明）";};
   const openSub={};
@@ -1062,7 +1064,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     bar.append(el("span",{class:"rg"},el("input",{type:"date",value:R.from,"aria-label":"開始日",onchange:e=>{mediaRanges[id]={k:"",from:e.target.value,to:R.to};render();}}),"〜",el("input",{type:"date",value:R.to,"aria-label":"終了日",onchange:e=>{mediaRanges[id]={k:"",from:R.from,to:e.target.value};render();}})));
     const rows=histRows().filter(x=>x.d>=R.from&&x.d<=R.to);const c=b=>rows.filter(x=>x.f&b).length;
     // 段階：後ろの段階に進んだ人は手前の段階も通ったものとして数える（遷移率が100%を超えないように）
-    const L=[["応募数",""],["有効応募","書類NG・重複を除く"],["面談数","1次面接を実施"],["経験者見込み",""],["候補者見込み",""],["2次以降へ","2次面接以降に進んだ"],["候補者",""],["内定",""]];
+    const L=[["応募数",""],["有効応募","書類NG・重複を除く"],["面談数","1次面接を実施"],["経験者見込み",""],["候補者見込み","1次を実施し2次以降へ（チェック含む）"],["2次以降へ","2次面接以降に進んだ"],["候補者",""],["内定",""]];
     const cond=[()=>true,f=>!(f&1),f=>f&2,f=>f&4,f=>f&8,f=>f&64,f=>f&16,f=>f&32];
     const lvl=f=>{let m=0;cond.forEach((fn,i)=>{if(fn(f))m=i;});return m;};
     const lv=rows.map(x=>lvl(x.f));const N=rows.length;
@@ -1185,7 +1187,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     const scOf=m=>Object.keys(sc).filter(k=>norm(k)===m).reduce((a,k)=>a+sc[k],0);
     const groups=[["",1],["集客",3],["書類選考",2],["1次面接",4],["2次以降",2],["見込み",3],["終了",1]];
     const cols=["媒体","スカウト送付","応募","応募率","書類NG","書類通過","日程調整中","予定","実施","面談率","進んだ","内定","経験者見込み","候補者見込み","候補者","辞退・欠席"];
-    const subs={"応募率":"応募÷送付","面談率":"実施÷応募","予定":"日程確定・面接前","進んだ":"2次面接以降へ"};const GS=[1,4,6,10,12,15];
+    const subs={"応募率":"応募÷送付","面談率":"実施÷応募","予定":"日程確定・面接前","進んだ":"2次面接以降へ","候補者見込み":"1次後に2次以降へ"};const GS=[1,4,6,10,12,15];
     const tb=el("table",{class:"stbl2 media"},el("thead",{},el("tr",{class:"grp"},...groups.map(([t,n],i)=>el("th",{colspan:String(n),class:i?"gs":""},t))),
       el("tr",{},...cols.map((c,i)=>el("th",{class:GS.includes(i)?"gs":""},c,subs[c]?el("span",{},subs[c]):null)))));const b=el("tbody");
     const td=(v,i,cls)=>el("td",{class:[GS.includes(i)?"gs":"",cls||"",v===0||v==="–"?"nil":""].join(" ").trim()},typeof v==="number"?v.toLocaleString():v);
