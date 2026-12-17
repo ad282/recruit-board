@@ -384,6 +384,12 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 .expwrap input{width:18px;height:18px;cursor:pointer;accent-color:#1a73e8}
 .expwrap.saved{background:#e6f4ea}
 
+/* 決まっている打ち手 2026-12-17 */
+.cc-plan{margin:8px 0 14px;padding:10px 12px;border-left:4px solid var(--green);background:var(--green-soft);border-radius:6px;font-size:13px}
+.cc-plan b{display:block;color:var(--green);margin-bottom:4px}
+.cc-plan ul{margin:0;padding-left:18px}
+.gap-acts.planned li b{color:var(--green)}
+
 </style>
 </head>
 <body>
@@ -410,7 +416,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261217174717";
+  const BUILD="20261217212135";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1127,7 +1133,9 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
           el("div",{class:"cc-s"},it.F!=null?"見込み +"+fmt(it.F)+" → 着地 "+fmt(it.L):"見込みの記入なし"),
           el("div",{class:"cc-v"},st==="ok"?"✓ 着地で達成":st==="ng"?"あと "+fmt(-gap)+" 足りない":"")));});
       const msg=short.length?"着地で目標に届かない："+short.join("・"):"すべての項目で、着地が目標に届く見込みです";
-      sec.append(el("div",{class:"cc-head"+(short.length?" ng":" ok")},el("b",{},g.job+"　"+g.title.replace(/^実績進捗/,"").replace(/[()（）]/g,"")),el("span",{},msg)),grid);});
+      const pa=plannedFor(g.job);
+      sec.append(el("div",{class:"cc-head"+(short.length?" ng":" ok")},el("b",{},g.job+"　"+g.title.replace(/^実績進捗/,"").replace(/[()（）]/g,"")),el("span",{},msg)),grid,
+        pa.length?el("div",{class:"cc-plan"},el("b",{},"改善策（決定）"),el("ul",{},...pa.map(x=>el("li",{},x.media+"："+x.text)))):null);});
     sec.append(el("div",{class:"muted"},"棒：濃い色＝実績、薄い色＝着地（実績＋見込み）。見込みはシートの「見込み」行です。"));
     return sec;
   }
@@ -1242,6 +1250,11 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
   const SCOUT_NOTES=[
     {job:"広告運用",media:"ビズリーチ",ym:"2026-12",note:"12/1からスカウト文面を変更（インハウス向け・代理店向けの2種類に分けた）"},
   ];
+  // 決まっている打ち手（ボードに改善策として出す）2026-12-17
+  const PLANNED_ACTIONS=[
+    {job:"広告運用",media:"ビズリーチ",date:"2026-12-21",until:"2026-12-31",text:"12/21（月）にビズリーチから無料で付与される100通を、【内田】2611のリストにいる条件に合う人へ送付する"},
+  ];
+  const plannedFor=j=>{const t=new Date().toISOString().slice(0,10);return PLANNED_ACTIONS.filter(x=>x.job===j&&t<=x.until);};
   const mName=m=>m==="BIZREACH"?"ビズリーチ":m==="DODA"?"doda":m;
   function nowByMedia(){
     const N=histRows().filter(x=>x.d>=CUR_FROM);const g={};
@@ -1307,7 +1320,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
           el("td",{},Math.round(x.eA)+" / "+x.A),el("td",{},(Math.round(x.eI*10)/10)+" / "+x.I)));});tb.append(b);
       const acts=rows.filter(x=>x.acts.length).sort((a,b)=>(b.I-b.eI)-(a.I-a.eI));
       sec.append(el("div",{class:"st-block"},jobs.length>1?el("h3",{},j):null,sum,tb,
-        el("h4",{class:"gap-h"},"ズレを埋めるために"),acts.length?el("ul",{class:"gap-acts"},...acts.map(x=>el("li",{},el("b",{},x.m+"（面談 計画"+x.I+"→約"+(Math.round(x.eI*10)/10)+"）："),x.acts.join("／")))):el("div",{class:"muted"},"どの媒体も計画の率に届いています")));});
+        el("h4",{class:"gap-h"},"ズレを埋めるために"),plannedFor(j).length?el("ul",{class:"gap-acts planned"},...plannedFor(j).map(x=>el("li",{},el("b",{},"【決定】"+x.media+"："),x.text))):null,acts.length?el("ul",{class:"gap-acts"},...acts.map(x=>el("li",{},el("b",{},x.m+"（面談 計画"+x.I+"→約"+(Math.round(x.eI*10)/10)+"）："),x.acts.join("／")))):el("div",{class:"muted"},"どの媒体も計画の率に届いています")));});
     if(!any)return null;
     sec.append(el("div",{class:"muted small"},"実績の応募率＝この期間の月別スカウト表（実績送付・応募）、面接率＝この期間に応募した人のうち1次面接を実施または予定している人の割合。直近の応募はまだ面接前の人がいるので、面接率は低めに出ます。「今の率のままだと」＝計画のスカウト数に実績の率をかけた数（人材紹介など送付のない媒体は計画の応募数のまま）。"));
     return sec;
