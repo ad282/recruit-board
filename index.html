@@ -416,7 +416,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261218181143";
+  const BUILD="20261218181637";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1195,25 +1195,55 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       const hi=t.rows.findIndex(r=>cv(r[0])==="媒体");if(hi<0)return;const h=t.rows[hi].map(cv);const ci=h.indexOf("COST"),hr=h.indexOf("採用");
       t.rows.slice(hi+1).forEach(r=>{const m=cv(r[0]);if(!m||/TOTAL|合計/.test(m))return;const o=out[m]=out[m]||{cost:0,hire:0};o.cost+=num(r[ci])||0;if(hr>=0)o.hire+=num(r[hr])||0;});});
     return out;}
+  // 媒体実績はボードの応募者データ（状態・面接記録・今の回）から数える（2026-12-18 ユーザー指示「実際のデータはボードの情報を反映。スプシは古い可能性がある」）
+  //  ボードにいない古い応募（その職種でボードの最初の応募日より前）だけ、シートからの履歴で補う
+  const rNo=s=>{const m=String(s||"").match(/(\d)\s*次/);return m?+m[1]:0;};
+  function boardFlags(a){
+    const st=a.status||"",ss=a.sheetStatus||"",F=a.fields||{},cur=rNo(a.currentRound);
+    const v=ivFor(a);const td=today();
+    // 中身のない回（点数・所感・日付・通過がない「2次」の枠だけ）は数えない
+    const rs=((v&&v.rounds)||[]).filter(r=>r&&r.round&&(r.score!=null&&String(r.score)!==""||String(r.comment||"").trim()||r.date||r.pass===true)&&(!r.date||String(r.date).slice(0,10)<=td));
+    const ivMax=rs.reduce((m,r)=>Math.max(m,rNo(r.round)),0);
+    const absent=st==="欠席"||a.lastResult==="欠席";
+    const done1=ivMax>=1||cur>=2||["実施済み","候補者","内定"].includes(st)||(a.lastResult==="実施")||/採用見送り|二次|三次|内定/.test(ss)&&!absent&&!/書類選考NG/.test(ss);
+    const two=cur>=2||ivMax>=2||["候補者","内定"].includes(st);
+    let f=0;
+    if(!done1&&((st==="見送り"&&(!a.currentRound||/書類選考NG|重複/.test(ss)))||(/書類選考NG|重複/.test(ss)&&["見送り","未選考"].includes(st)&&!a.currentRound)))f|=1;
+    if(done1)f|=2;
+    if(expOn(a))f|=4;
+    if((done1&&two)||F["候補者見込み"]==="TRUE")f|=8;
+    if(["候補者","内定"].includes(st)||cur>=3||F["候補者"]==="TRUE")f|=16;
+    if(st==="内定"||F["内定"]==="TRUE")f|=32;
+    if(two)f|=64;
+    if(["辞退","欠席"].includes(st))f|=128;
+    return f;}
+  function boardHist(R){
+    const jobs=histKeys().map(k=>Object.keys(JOBKEY).find(j=>JOBKEY[j]===k)).filter(Boolean);const out=[];
+    jobs.forEach(j=>{const A=state.all.filter(a=>a.job===j&&a.appliedAt);if(!A.length)return;
+      const start=A.reduce((m,a)=>String(a.appliedAt).slice(0,10)<m?String(a.appliedAt).slice(0,10):m,"9999");
+      A.forEach(a=>{const d=String(a.appliedAt).slice(0,10);if(d>=R.from&&d<=R.to)out.push({d,media:a.media||a.route||"不明",route:a.route||"",f:boardFlags(a),job:j});});
+      histRows().filter(x=>x.job===j&&x.d<start&&x.d>=R.from&&x.d<=R.to).forEach(x=>out.push(x));});
+    return out;}
   function mediaTable(H,R){
+    H=boardHist(R);
     const sc=scoutByMedia(R.from,R.to);const norm=m=>m==="BIZREACH"?"ビズリーチ":m==="DODA"?"doda":m;
     const useSheet=R.from==="2026-10-01"&&R.to>=today();const SM=useSheet?sheetMediaTable():{};
-    const F=[["n",null],["ng",1],["iv",2],["ex",4],["cm",8],["cd",16],["of",32]];
+    const F=[["n",null],["ng",1],["iv",2],["ex",4],["cm",8],["cd",16],["of",32],["dc",128]];
     const z=()=>{const o={sub:{}};F.forEach(([k])=>o[k]=0);return o;};const add=(o,x)=>F.forEach(([k,b])=>{if(b==null||x.f&b)o[k]++;});
     const g={};SHEET_MEDIA.forEach(m=>g[m]=z());
     H.forEach(x=>{const m=norm(x.media||"不明");const o=g[m]=g[m]||z();add(o,x);if(m==="人材紹介"&&x.route){const rk=normRoute(x.route);add(o.sub[rk]=o.sub[rk]||z(),x);}});
     Object.keys(sc).forEach(m=>{const k=norm(m);if(!g[k]&&sc[m])g[k]=z();});
     const scOf=m=>Object.keys(sc).filter(k=>norm(k)===m).reduce((a,k)=>a+sc[k],0);
     const P2=(a,b)=>b?(a/b*100).toFixed(2)+"%":"0.00%";const Y=v=>v==null?"–":"¥"+Math.round(v).toLocaleString();const U=(c,n)=>c==null?"–":n?Y(c/n):"¥0";
-    const groups=[["",1],["集客",5],["面談",3],["見込み・候補者",5],["結果",2],["有効応募",5]];
-    const cols=["媒体","COST","スカウト","応募","応募率","応募単価","面談","面接率","面談単価","経験者見込み","候補者見込み","候補者","候補者獲得単価","候補者獲得率","内定","採用","書類NG数","有効応募数","有効応募率","有効から候補者率","有効から面接率"];
+    const groups=[["",1],["集客",5],["面談",3],["見込み・候補者",5],["結果",2],["有効応募",5],["",1]];
+    const cols=["媒体","COST","スカウト","応募","応募率","応募単価","面談","面接率","面談単価","経験者見込み","候補者見込み","候補者","候補者獲得単価","候補者獲得率","内定","採用","書類NG数","有効応募数","有効応募率","有効から候補者率","有効から面接率","辞退・欠席"];
     const subs={"応募率":"応募÷スカウト","面談":"1次面接を実施","面接率":"面談÷応募","候補者見込み":"1次後に2次以降へ","候補者獲得率":"候補者÷面談","有効応募数":"応募−書類NG","有効応募率":"有効÷応募","有効から候補者率":"候補者÷有効","有効から面接率":"面談÷有効"};
-    const GS=[1,6,9,14,16];const PC=[4,7,13,18,19,20];
+    const GS=[1,6,9,14,16,21];const PC=[4,7,13,18,19,20];
     const tb=el("table",{class:"stbl2 media"},el("thead",{},el("tr",{class:"grp"},...groups.map(([t,n],i)=>el("th",{colspan:String(n),class:i?"gs":""},t))),
       el("tr",{},...cols.map((c,i)=>el("th",{class:GS.includes(i)?"gs":""},c,subs[c]?el("span",{},subs[c]):null)))));const b=el("tbody");
     const td=(v,i)=>el("td",{class:[GS.includes(i)?"gs":"",PC.includes(i)?"pct":"","num",v===0||v==="–"||v==="0.00%"||v==="¥0"?"nil":""].join(" ").trim()},typeof v==="number"?v.toLocaleString():v);
     const line=(name,o,s,cost,hire,cls)=>{const ok=o.n-o.ng;
-      const vals=[Y(cost),s||0,o.n,P2(o.n,s),U(cost,o.n),o.iv,P2(o.iv,o.n),U(cost,o.iv),o.ex,o.cm,o.cd,U(cost,o.cd),P2(o.cd,o.iv),o.of,hire==null?"–":hire,o.ng,ok,P2(ok,o.n),P2(o.cd,ok),P2(o.iv,ok)];
+      const vals=[Y(cost),s||0,o.n,P2(o.n,s),U(cost,o.n),o.iv,P2(o.iv,o.n),U(cost,o.iv),o.ex,o.cm,o.cd,U(cost,o.cd),P2(o.cd,o.iv),o.of,hire==null?"–":hire,o.ng,ok,P2(ok,o.n),P2(o.cd,ok),P2(o.iv,ok),o.dc];
       return el("tr",{class:cls||null},el("th",{},name),...vals.map((v,j)=>td(v,j+1)));};
     const T=z();let TS=0,TC=useSheet?0:null,TH=useSheet?0:null;
     const rank=m=>{const i=SHEET_MEDIA.indexOf(m);return i<0?50+mediaRank(m):i;};
@@ -1225,7 +1255,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
       b.append(tr);if(hasSub&&openSub[key])Object.entries(o.sub).sort((a,b)=>b[1].n-a[1].n).forEach(([r,so])=>b.append(line("└ "+r,so,0,null,null,"subrow")));});
     b.append(line("TOTAL",T,TS,TC,TH,"tot"));
     tb.append(b);
-    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体実績"),el("span",{class:"muted"},"シートの「媒体実績」と同じ項目。応募日で集計。スカウトは月別スカウト表の実績（月単位）。COST・採用はシートの値で、期間が「今の採用期間」のときだけ出ます。人材紹介の行を押すと紹介会社ごとに開きます")),el("div",{class:"tbl"},tb));
+    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体実績"),el("span",{class:"muted"},"シートの「媒体実績」と同じ項目。数字はボードの応募者データ（状態・面接記録）から応募日で集計。スカウトは月別スカウト表の実績（月単位）。COST・採用はシートの値で、期間が「今の採用期間」のときだけ出ます。人材紹介の行を押すと紹介会社ごとに開きます")),el("div",{class:"tbl"},tb));
   }
   // 週（期間が長いときは月）ごとの応募数を、媒体ごとの色で積み上げる。下に媒体×週の表と「伸びている媒体」2026-12-03
   const MEDIA_COLOR={"Green":"#2e9e5b","AMBI":"#e07b39","ミドルの転職":"#8e5cc4","ビズリーチ":"#2f6fd6","Indeed":"#1f9bb5","人材紹介":"#c9a227","YOUTRUST":"#d6457a","doda":"#7a8699"};
