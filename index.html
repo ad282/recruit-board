@@ -416,7 +416,7 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
 (function(){
   "use strict";
   const API_URL="https://script.google.com/macros/s/AKfycbxFms1TAYk5h_hb3O5DTy3hgy-kBexTdlBY4rqWLiATYj-UMtSyP9-p3fQq1dlw4i_P/exec";
-  const BUILD="20261217212135";
+  const BUILD="20261218181143";
   // 新しい版が公開されたら自動で読み込み直す（GitHub Pages は最大10分ほど古い版を返すことがある）
   async function checkVersion(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!document.querySelector(".overlay")&&!document.querySelector("form textarea:focus"))location.replace(location.pathname+"?v="+m[1]);}catch(e){}}
   setTimeout(checkVersion,1500);setInterval(checkVersion,5*60000);
@@ -1186,28 +1186,46 @@ details.card h3{font-size:13.5px;margin:10px 0 4px}
     Object.entries(jg).sort((a,b)=>b[1].n-a[1].n).forEach(([k,v])=>b.append(el("tr",{},el("th",{},k),el("td",{},v.n),el("td",{},v.iv),el("td",{class:"pct"},pct(v.iv,v.n)),el("td",{class:v.of?"":"nil"},v.of))));
     tb.append(b);return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"職種別")),el("div",{class:"tbl"},tb));
   }
+  // 媒体別＝シートの「媒体実績(2026年10月〜 )」と同じ項目・同じ計算（2026-12-18 ユーザー指示「スプシの項目と合わせて」）
+  //  COST と 採用 はボードの応募履歴にないので、シートの表の値を使う（期間が「今の採用期間」のときだけ）
+  const SHEET_MEDIA=["Green","AMBI","ミドルの転職","ビズリーチ","人材紹介","Indeed","求人ボックス","Linkdin","YOUTRUST"];
+  function sheetMediaTable(){ // {媒体:{cost,hire}}（選んでいる職種の合計）
+    const out={};histKeys().forEach(k=>{const s=state.stats&&state.stats[k];if(!s)return;
+      const t=(s.tables||[]).find(t=>/^媒体実績\s*\(2026年10月/.test(cv(t.title)));if(!t||!t.rows)return;
+      const hi=t.rows.findIndex(r=>cv(r[0])==="媒体");if(hi<0)return;const h=t.rows[hi].map(cv);const ci=h.indexOf("COST"),hr=h.indexOf("採用");
+      t.rows.slice(hi+1).forEach(r=>{const m=cv(r[0]);if(!m||/TOTAL|合計/.test(m))return;const o=out[m]=out[m]||{cost:0,hire:0};o.cost+=num(r[ci])||0;if(hr>=0)o.hire+=num(r[hr])||0;});});
+    return out;}
   function mediaTable(H,R){
     const sc=scoutByMedia(R.from,R.to);const norm=m=>m==="BIZREACH"?"ビズリーチ":m==="DODA"?"doda":m;
-    const F=[["n",null],["ng",1],["ps",256],["c1",1024],["s1",512],["iv",2],["two",64],["of",32],["ex",4],["cm",8],["cd",16],["dc",128]];
+    const useSheet=R.from==="2026-10-01"&&R.to>=today();const SM=useSheet?sheetMediaTable():{};
+    const F=[["n",null],["ng",1],["iv",2],["ex",4],["cm",8],["cd",16],["of",32]];
     const z=()=>{const o={sub:{}};F.forEach(([k])=>o[k]=0);return o;};const add=(o,x)=>F.forEach(([k,b])=>{if(b==null||x.f&b)o[k]++;});
-    const g={};H.forEach(x=>{const m=norm(x.media||"不明");const o=g[m]=g[m]||z();add(o,x);if(m==="人材紹介"&&x.route){const rk=normRoute(x.route);add(o.sub[rk]=o.sub[rk]||z(),x);}});
+    const g={};SHEET_MEDIA.forEach(m=>g[m]=z());
+    H.forEach(x=>{const m=norm(x.media||"不明");const o=g[m]=g[m]||z();add(o,x);if(m==="人材紹介"&&x.route){const rk=normRoute(x.route);add(o.sub[rk]=o.sub[rk]||z(),x);}});
     Object.keys(sc).forEach(m=>{const k=norm(m);if(!g[k]&&sc[m])g[k]=z();});
     const scOf=m=>Object.keys(sc).filter(k=>norm(k)===m).reduce((a,k)=>a+sc[k],0);
-    const groups=[["",1],["集客",3],["書類選考",2],["1次面接",4],["2次以降",2],["見込み",3],["終了",1]];
-    const cols=["媒体","スカウト送付","応募","応募率","書類NG","書類通過","日程調整中","予定","実施","面談率","進んだ","内定","経験者見込み","候補者見込み","候補者","辞退・欠席"];
-    const subs={"応募率":"応募÷送付","面談率":"実施÷応募","予定":"日程確定・面接前","進んだ":"2次面接以降へ","候補者見込み":"1次後に2次以降へ"};const GS=[1,4,6,10,12,15];
+    const P2=(a,b)=>b?(a/b*100).toFixed(2)+"%":"0.00%";const Y=v=>v==null?"–":"¥"+Math.round(v).toLocaleString();const U=(c,n)=>c==null?"–":n?Y(c/n):"¥0";
+    const groups=[["",1],["集客",5],["面談",3],["見込み・候補者",5],["結果",2],["有効応募",5]];
+    const cols=["媒体","COST","スカウト","応募","応募率","応募単価","面談","面接率","面談単価","経験者見込み","候補者見込み","候補者","候補者獲得単価","候補者獲得率","内定","採用","書類NG数","有効応募数","有効応募率","有効から候補者率","有効から面接率"];
+    const subs={"応募率":"応募÷スカウト","面談":"1次面接を実施","面接率":"面談÷応募","候補者見込み":"1次後に2次以降へ","候補者獲得率":"候補者÷面談","有効応募数":"応募−書類NG","有効応募率":"有効÷応募","有効から候補者率":"候補者÷有効","有効から面接率":"面談÷有効"};
+    const GS=[1,6,9,14,16];const PC=[4,7,13,18,19,20];
     const tb=el("table",{class:"stbl2 media"},el("thead",{},el("tr",{class:"grp"},...groups.map(([t,n],i)=>el("th",{colspan:String(n),class:i?"gs":""},t))),
       el("tr",{},...cols.map((c,i)=>el("th",{class:GS.includes(i)?"gs":""},c,subs[c]?el("span",{},subs[c]):null)))));const b=el("tbody");
-    const td=(v,i,cls)=>el("td",{class:[GS.includes(i)?"gs":"",cls||"",v===0||v==="–"?"nil":""].join(" ").trim()},typeof v==="number"?v.toLocaleString():v);
-    const line=(name,o,s,cls)=>{const vals=[s||"–",o.n,s?pct(o.n,s):"–",o.ng,o.ps,o.c1,o.s1,o.iv,pct(o.iv,o.n),o.two,o.of,o.ex,o.cm,o.cd,o.dc];
-      return el("tr",{class:cls||null},el("th",{},name),...vals.map((v,j)=>td(v,j+1,[3,9].includes(j+1)?"pct":"")));};
-    const T=z();let TS=0;
-    Object.entries(g).sort(byMedia).forEach(([m,o])=>{const s=scOf(m);TS+=s;F.forEach(([k])=>T[k]+=o[k]);const hasSub=Object.keys(o.sub).length>0;const key="mt"+m;
-      const tr=line(hasSub?(openSub[key]?"▾ ":"▸ ")+m:m,o,s,hasSub?"hassub":null);if(hasSub){tr.style.cursor="pointer";tr.title="クリックで紹介会社ごとに表示";tr.onclick=()=>{openSub[key]=!openSub[key];render();};}
-      b.append(tr);if(hasSub&&openSub[key])Object.entries(o.sub).sort((a,b)=>b[1].n-a[1].n).forEach(([r,so])=>b.append(line("└ "+r,so,0,"subrow")));});
-    if(!H.length&&!TS)b.append(el("tr",{},el("td",{colspan:String(cols.length),class:"muted"},"この期間の応募はありません")));else b.append(line("合計",T,TS,"tot"));
+    const td=(v,i)=>el("td",{class:[GS.includes(i)?"gs":"",PC.includes(i)?"pct":"","num",v===0||v==="–"||v==="0.00%"||v==="¥0"?"nil":""].join(" ").trim()},typeof v==="number"?v.toLocaleString():v);
+    const line=(name,o,s,cost,hire,cls)=>{const ok=o.n-o.ng;
+      const vals=[Y(cost),s||0,o.n,P2(o.n,s),U(cost,o.n),o.iv,P2(o.iv,o.n),U(cost,o.iv),o.ex,o.cm,o.cd,U(cost,o.cd),P2(o.cd,o.iv),o.of,hire==null?"–":hire,o.ng,ok,P2(ok,o.n),P2(o.cd,ok),P2(o.iv,ok)];
+      return el("tr",{class:cls||null},el("th",{},name),...vals.map((v,j)=>td(v,j+1)));};
+    const T=z();let TS=0,TC=useSheet?0:null,TH=useSheet?0:null;
+    const rank=m=>{const i=SHEET_MEDIA.indexOf(m);return i<0?50+mediaRank(m):i;};
+    Object.entries(g).sort((a,b)=>rank(a[0])-rank(b[0])).forEach(([m,o])=>{const s=scOf(m);TS+=s;F.forEach(([k])=>T[k]+=o[k]);
+      const sm=SM[m]||(m==="Indeed"?Object.keys(SM).filter(k=>/^Indeed/.test(k)).reduce((a,k)=>({cost:a.cost+SM[k].cost,hire:a.hire+SM[k].hire}),{cost:0,hire:0}):null);
+      const cost=useSheet?(sm?sm.cost:0):null,hire=useSheet?(sm?sm.hire:0):null;if(useSheet){TC+=cost;TH+=hire;}
+      const hasSub=Object.keys(o.sub).length>0;const key="mt"+m;
+      const tr=line(hasSub?(openSub[key]?"▾ ":"▸ ")+m:m,o,s,cost,hire,hasSub?"hassub":null);if(hasSub){tr.style.cursor="pointer";tr.title="クリックで紹介会社ごとに表示";tr.onclick=()=>{openSub[key]=!openSub[key];render();};}
+      b.append(tr);if(hasSub&&openSub[key])Object.entries(o.sub).sort((a,b)=>b[1].n-a[1].n).forEach(([r,so])=>b.append(line("└ "+r,so,0,null,null,"subrow")));});
+    b.append(line("TOTAL",T,TS,TC,TH,"tot"));
     tb.append(b);
-    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体別"),el("span",{class:"muted"},"応募日で集計。スカウト送付は月別スカウト表の実績（月単位）。人材紹介の行を押すと紹介会社ごとに開きます")),el("div",{class:"tbl"},tb));
+    return el("section",{class:"card"},el("div",{class:"hd"},el("h2",{},"媒体実績"),el("span",{class:"muted"},"シートの「媒体実績」と同じ項目。応募日で集計。スカウトは月別スカウト表の実績（月単位）。COST・採用はシートの値で、期間が「今の採用期間」のときだけ出ます。人材紹介の行を押すと紹介会社ごとに開きます")),el("div",{class:"tbl"},tb));
   }
   // 週（期間が長いときは月）ごとの応募数を、媒体ごとの色で積み上げる。下に媒体×週の表と「伸びている媒体」2026-12-03
   const MEDIA_COLOR={"Green":"#2e9e5b","AMBI":"#e07b39","ミドルの転職":"#8e5cc4","ビズリーチ":"#2f6fd6","Indeed":"#1f9bb5","人材紹介":"#c9a227","YOUTRUST":"#d6457a","doda":"#7a8699"};
